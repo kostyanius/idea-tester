@@ -1,14 +1,18 @@
-"""idea-tester ingest v5: new videos of the channels in channels.txt -> Gemini (reads the YouTube link itself) -> ideas/<id>.json
-Also: manual/*.txt (a pasted transcript, or a line with a YouTube link) -> ideas/.
-env: GEMINI_API_KEY (required), YT_API_KEY (optional: full channel history; without it only the last 15 videos via RSS),
-     GEMINI_MODEL (default gemini-2.5-flash), MAX_VIDEOS (per run, default 15)"""
+"""idea-tester ingest v6: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
+-> transcripts/<id>.txt -> Gemini Flash extracts the rules from the TEXT and checks them -> ideas/<id>.json.
+Transcripts stay in the repo, so re-extracting later costs only text. manual/*.txt: a transcript, or a line with a link.
+env: GEMINI_API_KEY (required), YT_API_KEY (optional: full channel history; else the last 15 videos via RSS),
+     MAX_VIDEOS (per run, default 8), BUDGET_MIN (default 25)"""
 import json, os, re, sys, time, functools, urllib.request, urllib.parse, xml.etree.ElementTree as ET
 
 print = functools.partial(print, flush=True)
 T0 = time.time(); BUDGET = int(os.environ.get('BUDGET_MIN', '25')) * 60
 GK = os.environ.get('GEMINI_API_KEY', ''); YK = os.environ.get('YT_API_KEY', '')
-MODELS = [m for m in [os.environ.get('GEMINI_MODEL', ''), 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'] if m]
-MODEL = MODELS[0]; MAXV = int(os.environ.get('MAX_VIDEOS', '8'))
+# transcription: the cheap models (more quota); the rules: Flash only - no silent downgrade, wait for quota instead
+ROLES = {'tr': ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash'],
+         'rules': ['gemini-3.5-flash', 'gemini-flash-latest']}
+CUR = {k: 0 for k in ROLES}
+MAXV = int(os.environ.get('MAX_VIDEOS', '8'))
 SEEN = 'state/seen.json'
 
 def get(url, data=None, timeout=240):
@@ -56,43 +60,63 @@ Rules:
 - testable=false (with why_not) when the core of the edge cannot be expressed with the listed setup/filter types
   (order flow, footprint, options, news, pattern 'feel', multi-day swing, crypto) - don't force it.
 - If the video has no strategy at all (motivation, lifestyle, ads), return "strategies": [].
+- The evidence timestamps come from the transcript's [mm:ss] marks.
 - In every spec add "rules_uk": the rules in plain Ukrainian as the speaker states them (entry, stop, target, filters),
   and "evidence": {"setup": "mm:ss short quote", "stop": "...", "target": "...", "filters": "..."} - where in the video
   each part is said. Write "not said" when you filled a part yourself.
 """
 
-VERIFY = """You are checking another model's work. Below is a JSON spec that claims to encode the trading rules of this video.
+VERIFY = """You are checking another model's work. Below is a JSON spec that claims to encode the trading rules of the video whose transcript follows it.
 Compare it with what the speaker actually says. Output ONLY JSON:
 {"ok": true|false, "score": 0-10 (how faithfully the spec matches the stated rules), "issues": ["short issue in Ukrainian", ...]}
 Flag: wrong session times or timezone, wrong direction (with vs fade), wrong stop/target, invented filters,
 missed filters the speaker insists on, wrong instrument. SPEC:
 """
 
-def gemini(parts):
-    body = {'contents': [{'parts': parts}], 'generationConfig': {'responseMimeType': 'application/json', 'temperature': 0.2,
-            'mediaResolution': 'MEDIA_RESOLUTION_LOW'}}
-    url = f'https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent?key={GK}'
+class Quota(Exception): pass
+
+def gemini(role, parts, as_json=True):
     if time.time() - T0 > BUDGET: print('time budget used, the rest next run'); raise SystemExit(0)
-    for att in range(4):
+    cfg = {'temperature': 0.2, 'mediaResolution': 'MEDIA_RESOLUTION_LOW'}
+    if as_json: cfg['responseMimeType'] = 'application/json'
+    body = {'contents': [{'parts': parts}], 'generationConfig': cfg}
+    for att in range(5):
+        if CUR[role] >= len(ROLES[role]): raise Quota(role)
+        model = ROLES[role][CUR[role]]
+        url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GK}'
         try:
-            t1 = time.time(); j = json.loads(get(url, body)); print(f'  gemini {MODEL} {time.time() - t1:.0f} s')
+            t1 = time.time(); j = json.loads(get(url, body))
+            u = j.get('usageMetadata', {})
+            print(f'  {role} {model} {time.time() - t1:.0f} s, {u.get("promptTokenCount", "?")} tokens in')
             txt = ''.join(p.get('text', '') for p in j['candidates'][0]['content']['parts'])
-            return json.loads(txt[txt.find('{'):txt.rfind('}') + 1])
+            return json.loads(txt[txt.find('{'):txt.rfind('}') + 1]) if as_json else txt
         except urllib.error.HTTPError as e:
-            msg = e.read().decode()[:300]
-            if e.code in (404, 429) and MODEL in MODELS and MODELS.index(MODEL) + 1 < len(MODELS):
-                globals()['MODEL'] = MODELS[MODELS.index(MODEL) + 1]; print(f'{MODELS[MODELS.index(MODEL) - 1]}: http {e.code}, trying', MODEL)
-                url = f'https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent?key={GK}'; continue
-            if e.code == 429: print('gemini quota used on every model, the rest next run'); raise SystemExit(0)
-            print('gemini http', e.code, msg); time.sleep(10)
+            msg = e.read().decode()[:200]
+            if e.code in (404, 429): print(f'  {model}: http {e.code}'); CUR[role] += 1; continue
+            print('  gemini http', e.code, msg); time.sleep(10)
         except Exception as e:
-            print('gemini error', e); time.sleep(10)
+            print('  gemini error', e); time.sleep(10)
     return None
 
-def verify(media_parts, doc):
-    if not doc or not doc.get('strategies'): return doc
-    v = gemini(media_parts + [{'text': VERIFY + json.dumps(doc['strategies'], ensure_ascii=False)}])
-    if v: doc['check'] = v
+TRANSCRIBE = """Transcribe this trading video in its original language with [mm:ss] timestamps every few sentences.
+Keep every number, time, level, ratio and rule exactly as said. When the speaker points at the chart, add a short
+[chart: what is shown] note (e.g. [chart: 5m NQ, candle closes above the 10:30 high]). Skip ads and intros in one line:
+[ad]. Output plain text only."""
+
+def transcript(vid):
+    p = f'transcripts/{vid}.txt'
+    if os.path.exists(p): return open(p, encoding='utf-8').read()
+    t = gemini('tr', [{'file_data': {'file_uri': f'https://www.youtube.com/watch?v={vid}'}}, {'text': TRANSCRIBE}], as_json=False)
+    if t and len(t) > 200:
+        os.makedirs('transcripts', exist_ok=True); open(p, 'w', encoding='utf-8').write(t); return t
+    return None
+
+def extract(txt):
+    doc = gemini('rules', [{'text': PROMPT + '\nTRANSCRIPT:\n' + txt[:200000]}])
+    if doc and doc.get('strategies'):
+        v = gemini('rules', [{'text': VERIFY + json.dumps(doc['strategies'], ensure_ascii=False) + '\nTRANSCRIPT:\n' + txt[:200000]}])
+        if v: doc['check'] = v
+    if doc is not None: doc['models'] = {k: ROLES[k][min(CUR[k], len(ROLES[k]) - 1)] for k in ROLES}
     return doc
 
 def save(vid, src, doc):
@@ -105,42 +129,36 @@ def main():
     os.makedirs('state', exist_ok=True)
     seen = json.load(open(SEEN)) if os.path.exists(SEEN) else {}
     done = 0
-    # manual inputs first
-    for f in sorted(x for x in os.listdir('manual') if not x.startswith('.')) if os.path.isdir('manual') else []:
-        p = os.path.join('manual', f); txt = open(p, encoding='utf-8').read()
-        m = re.search(r'(?:v=|youtu\.be/)([\w-]{11})', txt); vid = m.group(1) if m else re.sub(r'\W', '_', f)[:40]
-        if (vid in seen and 'golden' not in txt) or done >= MAXV or os.path.exists(f'ideas/{vid}.gemini.json'): continue
-        parts = [{'text': PROMPT}]
-        if len(txt) < 300 and m: parts.insert(0, {'file_data': {'file_uri': f'https://www.youtube.com/watch?v={vid}'}})
-        else: parts.append({'text': 'TRANSCRIPT:\n' + txt[:200000]})
-        doc = gemini(parts)
-        if doc is None: continue
-        seen[vid] = 'manual'
-        doc = verify([p for p in parts if 'text' not in p] or [{'text': 'TRANSCRIPT:\n' + txt[:200000]}], doc)
-        if doc is not None:
-            if 'golden' in txt: json.dump(doc, open(f'ideas/{vid}.gemini.json', 'w'), ensure_ascii=False, indent=1)
-            else: save(vid, f'https://www.youtube.com/watch?v={vid}' if m else f, doc)
-            done += 1
-        json.dump(seen, open(SEEN, 'w'))
-    for ch in [l.strip() for l in open('channels.txt') if l.strip() and not l.startswith('#')] if os.path.exists('channels.txt') else []:
-        try: cid = channel_id(ch)
-        except Exception as e: print('channel', ch, e); continue
-        if not cid: print('channel not found', ch); continue
-        try: vs = videos(cid)
-        except Exception as e: print('videos', ch, e); continue
-        print(ch, cid, len(vs), 'videos')
-        for vid, title in vs:
-            if vid in seen: continue
-            if done >= MAXV: break
-            url = f'https://www.youtube.com/watch?v={vid}'; print('video', vid, title)
-            doc = gemini([{'file_data': {'file_uri': url}}, {'text': PROMPT}])
-            doc = verify([{'file_data': {'file_uri': url}}], doc)
-            if doc is None: continue
-            seen[vid] = ch
-            if True:
-                doc.setdefault('title', title); save(vid, url, doc); done += 1
-            json.dump(seen, open(SEEN, 'w'))
-    print('processed', done, 'model', MODEL)
+    def one(vid, src, title=None, text=None, golden=False):
+        nonlocal done
+        txt = text or transcript(vid)
+        if not txt: print('  no transcript', vid); return
+        doc = extract(txt)
+        if doc is None: return
+        if title: doc.setdefault('title', title)
+        if golden: json.dump(doc, open(f'ideas/{vid}.gemini.json', 'w'), ensure_ascii=False, indent=1)
+        else: save(vid, src, doc)
+        seen[vid] = src; json.dump(seen, open(SEEN, 'w')); done += 1
+    try:
+        for f in sorted(x for x in os.listdir('manual') if not x.startswith('.')) if os.path.isdir('manual') else []:
+            txt = open(os.path.join('manual', f), encoding='utf-8').read()
+            m = re.search(r'(?:v=|youtu\.be/)([\w-]{11})', txt); vid = m.group(1) if m else re.sub(r'\W', '_', f)[:40]
+            golden = 'golden' in txt
+            if done >= MAXV or (golden and os.path.exists(f'ideas/{vid}.gemini.json')) or (not golden and vid in seen): continue
+            print('manual', f)
+            one(vid, f'https://www.youtube.com/watch?v={vid}' if m else f, text=None if (m and len(txt) < 300) else txt, golden=golden)
+        for ch in [l.strip() for l in open('channels.txt') if l.strip() and not l.startswith('#')] if os.path.exists('channels.txt') else []:
+            try: cid = channel_id(ch); vs = videos(cid) if cid else []
+            except Exception as e: print('channel', ch, e); continue
+            print(ch, cid, len(vs), 'videos,', sum(v in seen for v, _ in vs), 'done')
+            for vid, title in vs:
+                if vid in seen: continue
+                if done >= MAXV: break
+                print('video', vid, title)
+                one(vid, f'https://www.youtube.com/watch?v={vid}', title=title)
+    except Quota as q:
+        print(f'gemini quota used up ({q}), the rest next run')
+    print('processed', done)
 
 if __name__ == '__main__':
     main()
