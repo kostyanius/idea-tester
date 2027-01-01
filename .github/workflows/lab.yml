@@ -34,7 +34,7 @@ jobs:
         timeout-minutes: 25
         run: ./fetch_data.sh $(python -c "import json,os; print(' '.join(sorted({x for f in os.listdir('ideas') if f.endswith('.json') and not f.endswith('.gemini.json') and not os.path.exists('results/'+f) for sp in json.load(open('ideas/'+f)).get('strategies',[]) for x in sp.get('instruments',['US100'])})))")
       - name: test new ideas
-        env: {DISCORD_WEBHOOK: "${{ secrets.DISCORD_WEBHOOK }}"}
+        env: {DISCORD_WEBHOOK: "${{ secrets.DISCORD_WEBHOOK_URL }}"}
         run: python -u run_new.py && python -u golden.py
       - name: commit
         run: |
