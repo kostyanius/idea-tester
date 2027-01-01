@@ -1,0 +1,71 @@
+{
+ "title": "Statistical IB Breakout Strategy by Jacob Dumais ($700k Payouts)",
+ "summary_uk": "Стратегія торгівлі зачатковим балансом (Initial Balance, IB 09:30-10:30) на індексі NASDAQ (US100). Вхід здійснюється при закритті 5-хвилинної свічки за межами 1-годинного діапазону у напрямку пробою з ціллю Фібоначчі-розширення 0.1 від висоти діапазону IB.",
+ "strategies": [
+  {
+   "name": "IB 09:30-10:30 Breakout 5m (0.1 Ext Target)",
+   "testable": true,
+   "why_not": "",
+   "instruments": [
+    "US100"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 5,
+   "setup": {
+    "type": "range_break",
+    "range": [
+     "09:30",
+     "10:30"
+    ],
+    "confirm": "close",
+    "direction": "with"
+   },
+   "entry_window": [
+    "10:30",
+    "15:30"
+   ],
+   "filters": [
+    {
+     "type": "weekday",
+     "days": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    }
+   ],
+   "stop": {
+    "type": "swing",
+    "bars": 3
+   },
+   "target": {
+    "type": "ext",
+    "v": 0.1
+   },
+   "breakeven_at_r": null,
+   "exit_time": "15:55",
+   "max_trades_day": 2,
+   "stop_after_win": true,
+   "rules_uk": "1. Визначити діапазон початкового балансу (Initial Balance, IB) з 09:30 до 10:30 за часом Нью-Йорка на 5-хвилинному таймфреймі.\n2. Очікувати пробою та закриття 5-хвилинної свічки вище High або нижче Low діапазону IB після 10:30.\n3. Вхід у напрямку пробою (Long при закритті вище IB High, Short при закритті нижче IB Low).\n4. Стоп-лосс встановлюється під найближчий swing low (для лонгу) або над swing high (для шорту).\n5. Ціль тейк-профіту: розширення Фібоначчі 0.1 від розміру діапазону IB.\n6. Максимум 2 спроби на день; при досягненні прибутку торги на день зупиняються.",
+   "evidence": {
+    "setup": "03:09 Initial balance is 9:30 to 10:30 AM; 04:00 Break high/low on 5min with candle closure",
+    "stop": "06:28 Put stop loss at swing low; 18:18 below gap or swing low",
+    "target": "04:16 Fib extensions 0.1, 0.2, 0.3; 06:34 Most of the time go for 0.1 target",
+    "filters": "09:10 Range > 1% is big, target 0.1; 19:48 Max 2 trades per day; 20:24 One and done (stop after win)"
+   }
+  }
+ ],
+ "check": {
+  "ok": true,
+  "score": 7,
+  "issues": [
+   "Стоп-лосс у специфікації вказано як 3 бари, хоча спікер описує його як дискреційний за swing low або FVG."
+  ]
+ }
+}
