@@ -1,5 +1,4 @@
 name: idea-tester
-run-name: "idea-tester · ${{ github.event_name }}"
 on:
   schedule: [{cron: "40 */6 * * *"}]
   workflow_dispatch:
@@ -24,14 +23,14 @@ jobs:
         run: echo "k=$(date -u +%G-%V)" >> $GITHUB_OUTPUT
       - uses: actions/cache@v4
         with: {path: data, key: "duka-${{ steps.wk.outputs.k }}", restore-keys: "duka-"}
-      - name: minute data (Dukascopy, once a week)
-        timeout-minutes: 25
-        run: ./fetch_data.sh
       - name: ingest (Gemini)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
         run: python -u ingest.py
+      - name: minute data for the new ideas (Dukascopy, cached a week)
+        timeout-minutes: 25
+        run: ./fetch_data.sh $(python -c "import json,os; print(' '.join(sorted({x for f in os.listdir('ideas') if f.endswith('.json') and not f.endswith('.gemini.json') and not os.path.exists('results/'+f) for sp in json.load(open('ideas/'+f)).get('strategies',[]) for x in sp.get('instruments',['US100'])})))")
       - name: test new ideas
         env: {DISCORD_WEBHOOK: "${{ secrets.DISCORD_WEBHOOK }}"}
         run: python -u run_new.py && python -u golden.py
