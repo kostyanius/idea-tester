@@ -1,4 +1,4 @@
-"""idea-tester tester v2: runs a strategy spec (JSON, see SPEC.md) on the minute data in data/*.parquet.
+"""idea-tester tester v3: runs a strategy spec (JSON, see SPEC.md) on the minute data in data/*.parquet.
 usage: python tester.py ideas/<file>.json [...]   -> results/<file>.json + a markdown summary on stdout"""
 import json, sys, os, math
 import numpy as np, pandas as pd
@@ -28,6 +28,24 @@ def bars(g, tf):  # minute rows of one day -> tf bars (o,h,l,c,m_start)
     b = g.groupby(k).agg(o=('open', 'first'), h=('high', 'max'), l=('low', 'min'), c=('close', 'last'), m=('m', 'first'))
     return b.reset_index(drop=True)
 
+from types import SimpleNamespace as NS
+_prep = {}
+def prep(sym, tz, tf, s0, s1):  # the per-day arrays are the same for every variant of a spec: built once
+    k = (sym, tz, tf, s0, s1)
+    if k in _prep: return _prep[k]
+    d = load(sym, tz); out = []
+    for day, g in d.groupby('day', sort=True):
+        sess = g[(g.m >= s0) & (g.m < s1)]
+        if len(sess) < (s1 - s0) * 0.6: out.append((day, g, sess if len(sess) else None, None)); continue
+        bb = bars(sess, tf)
+        b = NS(o=bb.o.values, h=bb.h.values, l=bb.l.values, c=bb.c.values, m=bb.m.values)
+        tp = (sess.high.values + sess.low.values + sess.close.values) / 3
+        x = NS(b=b, one=sess[['m', 'high', 'low', 'close']].values, vw_m=sess.m.values,
+               vw=np.cumsum(tp) / np.arange(1, len(tp) + 1), atr=(bb.h - bb.l).rolling(14, min_periods=3).mean().values,
+               pre=g[g.m < s0], open=sess.open.iloc[0])
+        out.append((day, g, sess, x))
+    _prep[k] = out; return out
+
 def run(spec, sym):
     tz = spec.get('tz', 'America/New_York'); tf = int(spec.get('tf', 5))
     s0, s1 = map(hm, spec.get('session', ['09:30', '16:00']))
@@ -36,35 +54,25 @@ def run(spec, sym):
     st, stp, tg = spec['setup'], spec.get('stop', {'type': 'swing', 'bars': 3}), spec.get('target', {'type': 'eod'})
     filt = spec.get('filters', []); maxd = int(spec.get('max_trades_day', 1)); saw = spec.get('stop_after_win', True)
     be = spec.get('breakeven_at_r')
-    d = load(sym, tz); cost = COST.get(sym, 0)
-    days = list(d.groupby('day', sort=True))
-    # daily closes for ema-trend filters on daily tf / prev day levels
+    cost = COST.get(sym, 0)
     trades = []
     prev = None
-    # 5m ema across days (trend filter) computed per day from a rolling series
     emaN = next((f.get('len', 200) for f in filt if f['type'] == 'trend_ema'), None)
     ema_state = None
-    for day, g in days:
-        sess = g[(g.m >= s0) & (g.m < s1)]
-        pre = g[g.m < s0]
-        if len(sess) < (s1 - s0) * 0.6:
-            if len(g): prev = (g, sess if len(sess) else None)
+    for day, g, sess, X in prep(sym, tz, tf, s0, s1):
+        if X is None:
+            if len(g): prev = (g, sess)
             continue
-        b = bars(sess, tf)
-        one = sess[['m', 'high', 'low', 'close']].values
-        # session vwap proxy (no volume in data -> typical-price average)
-        tp = (sess.high.values + sess.low.values + sess.close.values) / 3
-        vw_min = np.cumsum(tp) / np.arange(1, len(tp) + 1)
-        vw_m = sess.m.values
+        b, one, pre = X.b, X.one, X.pre
+        vw_min, vw_m = X.vw, X.vw_m
         def vwap_at(m):
             i = np.searchsorted(vw_m, m, side='right') - 1; return vw_min[max(i, 0)]
-        # ema trend on tf closes, carried across days
         emas = None
         if emaN:
-            c = b.c.values; a = 2 / (emaN + 1); v = c[0] if ema_state is None else ema_state; emas = []
-            for x in c: v = a * x + (1 - a) * v; emas.append(v)
+            c = b.c; a = 2 / (emaN + 1); v = c[0] if ema_state is None else ema_state; emas = []
+            for xx in c: v = a * xx + (1 - a) * v; emas.append(v)
             ema_state = v; emas = np.array(emas)
-        atr = (b.h - b.l).rolling(14, min_periods=3).mean().values
+        atr = X.atr
         # levels
         R = H = L = None
         if st['type'] == 'range_break':
@@ -83,7 +91,7 @@ def run(spec, sym):
                 if prev is None or prev[1] is None: prev = (g, sess); continue
                 H = L = prev[1].close.iloc[-1]
             R = H - L if H != L else None
-        open_px = sess.open.iloc[0]
+        open_px = X.open
         pclose = prev[1].close.iloc[-1] if prev and prev[1] is not None else None
         rng_pct = (R / H * 100) if R else None
         # day-level filters
@@ -99,7 +107,7 @@ def run(spec, sym):
         prev = (g, sess)
         if not ok: continue
         n = 0; won = False
-        for i in range(1, len(b)):
+        for i in range(1, len(b.c)):
             m = int(b.m[i]); mc = m + tf          # bar closes at mc
             if mc < e0 or mc > e1 or mc >= xt: continue
             c, pc = b.c[i], b.c[i - 1]
@@ -111,7 +119,7 @@ def run(spec, sym):
                 if hi_ > H and pc <= H: dr = 1
                 elif lo_ < L and pc >= L: dr = -1
             elif T == 'ma_cross':
-                cs = b.c.values[:i + 1]
+                cs = b.c[:i + 1]
                 if len(cs) < st.get('slow', 21) + 2: continue
                 fn = np.mean if st.get('ma') == 'sma' else None
                 f1 = ema(cs, st.get('fast', 9)); s1_ = ema(cs, st.get('slow', 21))
@@ -179,7 +187,8 @@ def run(spec, sym):
             if n >= maxd or (won and saw): break
     return trades
 
-def stats(tr, key):
+def stats(tr, key, sel=None):
+    tr = [t for t in tr if sel is None or sel(t['day'])]
     if not tr: return None
     x = np.array([t[key] for t in tr]); y = pd.Series([t['day'][:4] for t in tr])
     eq = np.cumsum(x); dd = float((np.maximum.accumulate(eq) - eq).max())
@@ -189,11 +198,62 @@ def stats(tr, key):
             'sumR': round(float(x.sum()), 1), 'pf': round(float(gp / gl), 2) if gl else None, 'maxddR': round(dd, 1),
             'years_pos': f"{sum(v > 0 for v in by.values())}/{len(by)}", 'by_year': by}
 
+IS = lambda d: d < '2024'      # the variant is picked on 2020-2023 ...
+OOS = lambda d: d >= '2024'    # ... and judged on 2024-2026 it never saw
+EXITS = ('spec', '1R', '2R', '3R', 'EOD')
+
+def variants(sp):
+    """the spec as read + one change at a time: confirmation, stop, VWAP / trend filter, and the opposite direction
+    (a wrong reading of the direction would show up as a strong 'fade')"""
+    import copy
+    out = [('як у відео', sp)]
+    def v(label, f):
+        x = copy.deepcopy(sp); f(x); out.append((label, x))
+    st = sp.get('setup', {})
+    if st.get('type') in ('range_break', 'level_break'):
+        alt = 'wick' if st.get('confirm', 'close') == 'close' else 'close'
+        v(f'вхід по {"тіні" if alt == "wick" else "закриттю"}', lambda x: x['setup'].__setitem__('confirm', alt))
+    rng = st.get('type') in ('range_break', 'level_break')
+    for nm, stop in [('стоп свінг', {'type': 'swing', 'bars': 3}), ('стоп ATR', {'type': 'atr', 'k': 1.5})] + \
+                    ([('стоп середина', {'type': 'range_mid'}), ('стоп протилежний край', {'type': 'range_opposite'})] if rng else []):
+        if sp.get('stop', {}).get('type') != stop['type']: v(nm, lambda x, stop=stop: x.__setitem__('stop', stop))
+    has = lambda t: any(f.get('type') == t for f in sp.get('filters', []))
+    if has('vwap_side'): v('без VWAP', lambda x: x.__setitem__('filters', [f for f in x.get('filters', []) if f['type'] != 'vwap_side']))
+    else: v('+ VWAP', lambda x: x.setdefault('filters', []).append({'type': 'vwap_side'}))
+    if not has('trend_ema'): v('+ тренд EMA200', lambda x: x.setdefault('filters', []).append({'type': 'trend_ema', 'len': 200}))
+    if st.get('type') != 'gap':
+        v('НАВПАКИ', lambda x: x['setup'].__setitem__('direction', 'fade' if st.get('direction', 'with') == 'with' else 'with'))
+    return out
+
+def sweep(sp, sym):
+    rows = []
+    for label, x in variants(sp):
+        try: tr = run(x, sym)
+        except Exception as ex: continue
+        for e in EXITS:
+            a = stats(tr, e)
+            if not a: continue
+            rows.append({'var': label, 'exit': e, 'all': a, 'is': stats(tr, e, IS), 'oos': stats(tr, e, OOS)})
+    return rows
+
 def verdict(s):
     if not s or s['n'] < 100: return 'замало угод'
     if s['avgR'] >= 0.1 and s['pf'] and s['pf'] >= 1.2 and int(s['years_pos'].split('/')[0]) >= 0.7 * int(s['years_pos'].split('/')[1]): return 'ЦІКАВО'
     if s['avgR'] > 0.03: return 'слабкий плюс'
     return 'нуль/мінус'
+
+def judge(rows):
+    """best variant on 2020-2023 (>= 60 trades there), then its 2024-2026 result decides"""
+    ok = [r for r in rows if r['is'] and r['is']['n'] >= 60 and r['oos'] and r['oos']['n'] >= 30]
+    if not ok: return None, 'замало угод'
+    b = max(ok, key=lambda r: r['is']['avgR'])
+    i_, o_ = b['is']['avgR'], b['oos']['avgR']
+    med = float(np.median([r['oos']['avgR'] for r in ok])); share = sum(r['all']['avgR'] > 0 for r in ok) / len(ok)
+    if i_ >= 0.05 and o_ >= 0.08 and (b['oos']['pf'] or 0) >= 1.15: v = '⭐ ЦІКАВО'
+    elif (i_ > 0.03 and o_ > 0.03) or (share >= 0.7 and med > 0.02): v = '🔎 варто глянути'   # a steady small plus over most variants counts too
+    else: v = 'нуль/мінус'
+    b = dict(b, med=round(med, 3), share=round(share, 2))
+    return b, v
 
 KNOWN = {'setup': {'range_break', 'level_break', 'ma_cross', 'vwap_cross', 'open_drive', 'gap'},
          'stop': {'swing', 'range_opposite', 'range_mid', 'atr', 'points', 'pct'},
@@ -232,21 +292,32 @@ def test_file(path):
         if filled: lines.append(f"  _додумано Gemini (у відео не сказано):_ {', '.join(filled)}")
         for sym in sp.get('instruments', ['US100']):
             if sym not in COST: continue
-            try: tr = run(sp, sym)
+            try: rows = sweep(sp, sym)
             except Exception as ex:
                 lines.append(f"- **{sp.get('name')}** {sym}: помилка {ex}"); continue
-            st = {k: stats(tr, k) for k in ('spec', '1R', '2R', '3R', 'EOD')}
-            best = max((k for k in st if st[k]), key=lambda k: st[k]['avgR'], default='spec')
-            out['strategies'].append({'name': sp.get('name'), 'sym': sym, 'stats': st, 'best': best})
-            s = st['spec']
-            if not s: lines.append(f"- **{sp.get('name')}** {sym}: 0 угод"); continue
-            b = st[best]
-            lines.append(f"- **{sp.get('name')}** {sym}: {s['n']} угод, win {s['win']}%, {s['avgR']:+.3f}R, PF {s['pf']}, роки в плюсі {s['years_pos']} → {verdict(s)}"
-                         + (f" | краще {best}: {b['avgR']:+.3f}R, win {b['win']}% → {verdict(b)}" if best != 'spec' else ''))
+            base = next((r for r in rows if r['var'] == 'як у відео' and r['exit'] == 'spec'), None)
+            best, vd = judge(rows)
+            npos = sum(1 for r in rows if r['all']['avgR'] > 0 and r['all']['n'] >= 100)
+            out['strategies'].append({'name': sp.get('name'), 'sym': sym, 'reading': sp.get('reading'), 'rows': rows,
+                                      'best': best and {'var': best['var'], 'exit': best['exit']}, 'verdict': vd})
+            if not base: lines.append(f"- **{sp.get('name')}** {sym}: 0 угод"); continue
+            s_ = base['all']
+            ln = (f"- **{sp.get('name')}** {sym}: як у відео {s_['n']} угод, win {s_['win']}%, {s_['avgR']:+.3f}R, PF {s_['pf']}, "
+                  f"роки в плюсі {s_['years_pos']} | варіантів у плюсі {npos}/{len(rows)}")
+            if best:
+                ln += (f" | найкращий на 2020–23: {best['var']}, вихід {best['exit']} {best['is']['avgR']:+.3f}R → "
+                       f"на 2024–26 {best['oos']['avgR']:+.3f}R (PF {best['oos']['pf']}); медіана всіх варіантів на 2024–26 {best['med']:+.3f}R → **{vd}**")
+            fade = [r for r in rows if r['var'] == 'НАВПАКИ' and r['exit'] == 'spec']
+            if fade and fade[0]['all']['avgR'] > 0.05 and fade[0]['all']['avgR'] > s_['avgR'] + 0.1:
+                ln += ' ⚠️ навпаки працює краще — перевірити, чи правильно зрозумілий напрям'
+            lines.append(ln)
     os.makedirs('results', exist_ok=True)
     json.dump(out, open(os.path.join('results', os.path.basename(path)), 'w'), ensure_ascii=False, indent=1, default=str)
     head = f"**{doc.get('title', os.path.basename(path))}**" + (f" — {doc['source']}" if doc.get('source') else '')
     summ = doc.get('summary_uk')
+    ag = doc.get('agree')
+    if ag:
+        lines.insert(0, f"два незалежні прочитання збіглися в {ag['same']}/{ag['of']} пунктах" + (f" (різниця: {', '.join(ag['diff'])})" if ag['diff'] else ' ✅'))
     ck = doc.get('check')
     if ck:
         lines.insert(0, f"перевірка відповідності відео: {ck.get('score', '?')}/10" + (' ✅' if ck.get('ok') and (ck.get('score') or 0) >= 7 else ' ⚠️ ' + '; '.join(ck.get('issues', [])[:4])))

@@ -1,4 +1,4 @@
-"""idea-tester ingest v8: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
+"""idea-tester ingest v9: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
 -> transcripts/<id>.txt -> Gemini Flash extracts the rules from the TEXT and checks them -> ideas/<id>.json.
 Transcripts are kept in the Actions cache (not in the public repo), so re-extracting later costs only text. manual/*.txt: a transcript, or a line with a link.
 env: GEMINI_API_KEY (required), YT_API_KEY (optional: full channel history; else the last 15 videos via RSS),
@@ -119,8 +119,32 @@ def transcript(vid):
         os.makedirs('transcripts', exist_ok=True); open(p, 'w', encoding='utf-8').write(t); return t
     return None
 
+KEYS = ['setup.type', 'setup.range', 'setup.level', 'setup.confirm', 'setup.direction', 'tf', 'stop.type', 'target.type', 'target.v', 'entry_window']
+def _get(sp, k):
+    for part in k.split('.'): sp = sp.get(part) if isinstance(sp, dict) else None
+    return sp
+
+SECOND = '''
+This is a SECOND, INDEPENDENT reading: another model has already extracted rules from the same transcript and you must not
+assume its choices. Re-read the speaker's exact words for the entry, stop, target, session times, direction and filters.
+Where the speaker is ambiguous, pick the OTHER plausible mechanical interpretation than the most obvious one.'''
+
 def extract(txt):
     doc = gemini('rules', [{'text': PROMPT + '\nTRANSCRIPT:\n' + txt[:200000]}])
+    # (v9) a second independent reading: both get tested; how much they agree shows how clear the rules are
+    if doc and doc.get('strategies'):
+        d2 = gemini('rules', [{'text': PROMPT + SECOND + '\nTRANSCRIPT:\n' + txt[:200000]}])
+        s1 = [x for x in doc['strategies'] if x.get('testable', True)]
+        for x in doc['strategies']: x['reading'] = 1
+        if d2 and d2.get('strategies'):
+            s2 = [x for x in d2['strategies'] if x.get('testable', True)]
+            if s1 and s2:
+                diff = [k for k in KEYS if _get(s1[0], k) != _get(s2[0], k)]
+                doc['agree'] = {'same': len(KEYS) - len(diff), 'of': len(KEYS), 'diff': diff}
+            for x in d2['strategies']:
+                sig = json.dumps({k: _get(x, k) for k in KEYS} | {'f': x.get('filters')}, sort_keys=True)
+                if any(sig == json.dumps({k: _get(y, k) for k in KEYS} | {'f': y.get('filters')}, sort_keys=True) for y in doc['strategies']): continue
+                x['reading'] = 2; x['name'] = (x.get('name') or '') + ' (2-ге прочитання)'; doc['strategies'].append(x)
     if doc and doc.get('strategies'):
         v = gemini('rules', [{'text': VERIFY + json.dumps(doc['strategies'], ensure_ascii=False) + '\nTRANSCRIPT:\n' + txt[:200000]}])
         if v: doc['check'] = v

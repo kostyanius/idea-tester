@@ -40,3 +40,12 @@ One idea file = `{"source", "title", "summary_uk", "strategies": [spec, ...]}`.
 
 The tester always also reports the same entries with 1R / 2R / 3R targets and hold-to-close (EOD), so a bad exit
 doesn't hide a good entry. Costs per trade: US100 1.5, US30 2.5, US500 0.5, XAUUSD 0.35 (price units).
+
+## How an idea is judged (tester v3)
+- Gemini reads the transcript twice, independently; both readings are tested, and how many key fields they share is shown.
+- Each reading is run as stated and with one change at a time: wick / close confirmation, four stop types, VWAP and
+  EMA200 filters on / off, and the opposite direction (a strong "fade" flags a misread direction). Every run is scored with
+  five exits (as stated, 1R, 2R, 3R, hold to the close).
+- The best combination is picked on 2020-2023 only and judged on 2024-2026, which it never saw.
+- ⭐ ЦІКАВО: picked >= +0.05R and unseen >= +0.08R with PF >= 1.15. 🔎 варто глянути: both > +0.03R, or >= 70% of the
+  combinations positive with the unseen-period median > +0.02R. Those go to a manual check, never straight to a bot.

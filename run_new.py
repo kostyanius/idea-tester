@@ -16,5 +16,11 @@ for f in new:
     if not doc.get('strategies'):
         os.makedirs('results', exist_ok=True); json.dump({'empty': True}, open(os.path.join('results', f), 'w')); continue
     s = tester.test_file(os.path.join('ideas', f)); print(s + '\n')
+    # what the tester can't do yet: collected, so the most frequent gaps get added first
+    why = [x.get('why_not', '') for x in doc['strategies'] if not x.get('testable', True)]
+    if why:
+        os.makedirs('state', exist_ok=True)
+        with open('state/untestable.log', 'a', encoding='utf-8') as fh:
+            for w in why: fh.write(f"{f[:-5]}\t{w}\n")
     post('🧪 ' + s)
 print('tested', len(new))
