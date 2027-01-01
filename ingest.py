@@ -1,4 +1,4 @@
-"""idea-tester ingest v7: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
+"""idea-tester ingest v8: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
 -> transcripts/<id>.txt -> Gemini Flash extracts the rules from the TEXT and checks them -> ideas/<id>.json.
 Transcripts are kept in the Actions cache (not in the public repo), so re-extracting later costs only text. manual/*.txt: a transcript, or a line with a link.
 env: GEMINI_API_KEY (required), YT_API_KEY (optional: full channel history; else the last 15 videos via RSS),
@@ -14,6 +14,11 @@ ROLES = {'tr': ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5
 CUR = {k: 0 for k in ROLES}
 MAXV = int(os.environ.get('MAX_VIDEOS', '8'))
 SEEN = 'state/seen.json'
+# (v8) a hard cap on Gemini calls per UTC day, whatever the quota or the billing says - a safety net against a surprise bill
+DAILY_MAX = int(os.environ.get('GEMINI_DAILY_MAX', '150')); USAGE = 'state/usage.json'
+def _usage():
+    u = json.load(open(USAGE)) if os.path.exists(USAGE) else {}
+    d = time.strftime('%Y-%m-%d', time.gmtime()); return u, d
 
 def get(url, data=None, timeout=240):
     req = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None,
@@ -82,6 +87,9 @@ def gemini(role, parts, as_json=True):
     body = {'contents': [{'parts': parts}], 'generationConfig': cfg}
     for att in range(5):
         if CUR[role] >= len(ROLES[role]): raise Quota(role)
+        u, d = _usage()
+        if u.get(d, 0) >= DAILY_MAX: print(f'daily cap of {DAILY_MAX} Gemini calls reached'); raise Quota('daily cap')
+        u = {d: u.get(d, 0) + 1}; os.makedirs('state', exist_ok=True); json.dump(u, open(USAGE, 'w'))
         model = ROLES[role][CUR[role]]
         url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GK}'
         try:
