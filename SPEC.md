@@ -1,0 +1,42 @@
+# Strategy spec (JSON) understood by tester.py
+
+One idea file = `{"source", "title", "summary_uk", "strategies": [spec, ...]}`.
+
+```jsonc
+{
+  "name": "short name",
+  "testable": true,                  // false if the rules are discretionary / need data we lack (order flow, options, news)
+  "why_not": "",                     // reason when testable=false
+  "instruments": ["US100"],          // any of US100, US30, US500, XAUUSD (NQ/MNQ -> US100, ES -> US500, YM -> US30, GC -> XAUUSD)
+  "tz": "America/New_York",          // timezone of all times below
+  "session": ["09:30", "16:00"],     // the trading day; positions are closed at exit_time or session end
+  "tf": 5,                           // signal bar minutes: 1, 2, 3, 5, 15, 30, 60
+  "setup": {
+    // one of:
+    "type": "range_break", "range": ["09:30", "10:30"], "confirm": "close" | "wick", "direction": "with" | "fade"
+    // "type": "level_break", "level": "pdh_pdl" | "onh_onl" | "prev_close", "confirm": ..., "direction": ...
+    // "type": "ma_cross", "fast": 9, "slow": 21, "direction": ...
+    // "type": "vwap_cross", "direction": ...
+    // "type": "open_drive", "minutes": 15, "direction": ...   (direction of the first N minutes of the session)
+    // "type": "gap", "min_pct": 0.2                           (fade the opening gap vs the previous session close)
+    // optional "side": "long" | "short"
+  },
+  "entry_window": ["10:30", "15:00"],
+  "filters": [                        // optional, all must pass
+    {"type": "range_pct", "min": 0, "max": 1},      // size of the setup range in % of price
+    {"type": "vwap_side"},                          // long only above session VWAP, short only below
+    {"type": "trend_ema", "len": 200},              // with the EMA(len) on the signal tf
+    {"type": "weekday", "days": [1, 2, 3, 4, 5]},
+    {"type": "gap_pct", "min": -99, "max": 99}
+  ],
+  "stop": {"type": "swing", "bars": 3} ,           // | range_opposite | range_mid | atr{k} | points{v} | pct{v}
+  "target": {"type": "ext", "v": 0.1},             // | r{v} | points{v} | pct{v} | atr{k} | eod
+  "breakeven_at_r": null,                          // move stop to entry after +N R
+  "exit_time": "15:55",
+  "max_trades_day": 2,
+  "stop_after_win": true
+}
+```
+
+The tester always also reports the same entries with 1R / 2R / 3R targets and hold-to-close (EOD), so a bad exit
+doesn't hide a good entry. Costs per trade: US100 1.5, US30 2.5, US500 0.5, XAUUSD 0.35 (price units).

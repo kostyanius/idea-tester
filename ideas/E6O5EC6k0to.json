@@ -1,0 +1,6 @@
+{"source":"https://www.youtube.com/watch?v=E6O5EC6k0to","title":"IB breakout to 0.1 extension (Jacob Dumis)",
+ "strategies":[{"name":"IB break, 5m close, target 0.1","testable":true,"instruments":["US100","US500"],
+  "tz":"America/New_York","session":["09:30","16:00"],"tf":5,
+  "setup":{"type":"range_break","range":["09:30","10:30"],"confirm":"close","direction":"with"},
+  "entry_window":["10:30","15:00"],"stop":{"type":"swing","bars":3},"target":{"type":"ext","v":0.1},
+  "max_trades_day":2,"stop_after_win":true}]}
