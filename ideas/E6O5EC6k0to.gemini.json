@@ -1,0 +1,62 @@
+{
+ "title": "Initial Balance Extension Strategy on NQ",
+ "summary_uk": "Трейдер стверджує, що заробив $700,000 на пропі-рахунках за 2 роки (з яких $400,000 за перший рік), торгуючи пробій початкового балансу. Стратегія є механічною і базується на імпульсному розширенні діапазону першої години Нью-Йоркської сесії.",
+ "strategies": [
+  {
+   "name": "IB Range Break Extension 0.1",
+   "testable": true,
+   "why_not": "",
+   "instruments": [
+    "US100"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 5,
+   "setup": {
+    "type": "range_break",
+    "range": [
+     "09:30",
+     "10:30"
+    ],
+    "confirm": "close",
+    "direction": "with"
+   },
+   "entry_window": [
+    "10:30",
+    "15:30"
+   ],
+   "filters": [],
+   "stop": {
+    "type": "swing",
+    "bars": 3
+   },
+   "target": {
+    "type": "ext",
+    "v": 0.1
+   },
+   "breakeven_at_r": null,
+   "exit_time": "15:55",
+   "max_trades_day": 2,
+   "stop_after_win": true,
+   "rules_uk": "1. Розраховуємо діапазон Initial Balance (IB) за першу годину торгової сесії з 09:30 до 10:30.\n2. Чекаємо закриття 5-хвилинної свічки вище IB High (для лонгу) або нижче IB Low (для шорту).\n3. Стоп-лосс встановлюємо за захищений свінг-хай або свінг-лоу.\n4. Тейк-профіт ставиться на рівень 0.1 розширення Фібоначчі (10% від ширини IB за межами діапазону).\n5. Обмеження: максимум 2 угоди на день, при отриманні першого профіту торгівля припиняється.",
+   "evidence": {
+    "setup": "03:15 Initial balance is the first hour from 9:30 to 10:30... 04:04 on the 5-minute candle closure",
+    "stop": "06:28 I put my stop-loss here, like a swing low or swing high",
+    "target": "04:15 here we have those extension... 0.1... 04:56 calculated with the size of this range",
+    "filters": "21:52 after two loss, I'm done... 22:36 once you get a profitable trade... one and done"
+   }
+  }
+ ],
+ "check": {
+  "ok": true,
+  "score": 10,
+  "issues": []
+ },
+ "models": {
+  "tr": "gemini-3.5-flash-lite",
+  "rules": "gemini-3.5-flash"
+ }
+}
