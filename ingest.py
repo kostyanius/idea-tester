@@ -1,4 +1,4 @@
-"""idea-tester ingest v4: new videos of the channels in channels.txt -> Gemini (reads the YouTube link itself) -> ideas/<id>.json
+"""idea-tester ingest v5: new videos of the channels in channels.txt -> Gemini (reads the YouTube link itself) -> ideas/<id>.json
 Also: manual/*.txt (a pasted transcript, or a line with a YouTube link) -> ideas/.
 env: GEMINI_API_KEY (required), YT_API_KEY (optional: full channel history; without it only the last 15 videos via RSS),
      GEMINI_MODEL (default gemini-2.5-flash), MAX_VIDEOS (per run, default 15)"""
@@ -80,10 +80,10 @@ def gemini(parts):
             return json.loads(txt[txt.find('{'):txt.rfind('}') + 1])
         except urllib.error.HTTPError as e:
             msg = e.read().decode()[:300]
-            if e.code == 429: print('gemini rate limit, stop for this run:', msg); raise SystemExit(0)
-            if e.code == 404 and MODEL in MODELS and MODELS.index(MODEL) + 1 < len(MODELS):
-                globals()['MODEL'] = MODELS[MODELS.index(MODEL) + 1]; print('model not available, trying', MODEL)
+            if e.code in (404, 429) and MODEL in MODELS and MODELS.index(MODEL) + 1 < len(MODELS):
+                globals()['MODEL'] = MODELS[MODELS.index(MODEL) + 1]; print(f'{MODELS[MODELS.index(MODEL) - 1]}: http {e.code}, trying', MODEL)
                 url = f'https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent?key={GK}'; continue
+            if e.code == 429: print('gemini quota used on every model, the rest next run'); raise SystemExit(0)
             print('gemini http', e.code, msg); time.sleep(10)
         except Exception as e:
             print('gemini error', e); time.sleep(10)
@@ -106,7 +106,7 @@ def main():
     seen = json.load(open(SEEN)) if os.path.exists(SEEN) else {}
     done = 0
     # manual inputs first
-    for f in sorted(os.listdir('manual')) if os.path.isdir('manual') else []:
+    for f in sorted(x for x in os.listdir('manual') if not x.startswith('.')) if os.path.isdir('manual') else []:
         p = os.path.join('manual', f); txt = open(p, encoding='utf-8').read()
         m = re.search(r'(?:v=|youtu\.be/)([\w-]{11})', txt); vid = m.group(1) if m else re.sub(r'\W', '_', f)[:40]
         if (vid in seen and 'golden' not in txt) or done >= MAXV or os.path.exists(f'ideas/{vid}.gemini.json'): continue
