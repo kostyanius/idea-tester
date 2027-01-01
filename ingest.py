@@ -1,6 +1,6 @@
-"""idea-tester ingest v6: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
+"""idea-tester ingest v7: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
 -> transcripts/<id>.txt -> Gemini Flash extracts the rules from the TEXT and checks them -> ideas/<id>.json.
-Transcripts stay in the repo, so re-extracting later costs only text. manual/*.txt: a transcript, or a line with a link.
+Transcripts are kept in the Actions cache (not in the public repo), so re-extracting later costs only text. manual/*.txt: a transcript, or a line with a link.
 env: GEMINI_API_KEY (required), YT_API_KEY (optional: full channel history; else the last 15 videos via RSS),
      MAX_VIDEOS (per run, default 8), BUDGET_MIN (default 25)"""
 import json, os, re, sys, time, functools, urllib.request, urllib.parse, xml.etree.ElementTree as ET
@@ -92,8 +92,8 @@ def gemini(role, parts, as_json=True):
             return json.loads(txt[txt.find('{'):txt.rfind('}') + 1]) if as_json else txt
         except urllib.error.HTTPError as e:
             msg = e.read().decode()[:200]
-            if e.code in (404, 429): print(f'  {model}: http {e.code}'); CUR[role] += 1; continue
-            print('  gemini http', e.code, msg); time.sleep(10)
+            if e.code in (404, 429) or (e.code == 503 and role == 'tr'): print(f'  {model}: http {e.code}'); CUR[role] += 1; continue
+            print('  gemini http', e.code, msg); time.sleep(30 if e.code == 503 else 10)
         except Exception as e:
             print('  gemini error', e); time.sleep(10)
     return None
