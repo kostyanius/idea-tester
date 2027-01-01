@@ -1,4 +1,4 @@
-"""idea-tester ingest v9: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
+"""idea-tester ingest v10: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
 -> transcripts/<id>.txt -> Gemini Flash extracts the rules from the TEXT and checks them -> ideas/<id>.json.
 Transcripts are kept in the Actions cache (not in the public repo), so re-extracting later costs only text. manual/*.txt: a transcript, or a line with a link.
 env: GEMINI_API_KEY (required), YT_API_KEY (optional: full channel history; else the last 15 videos via RSS),
@@ -25,14 +25,21 @@ def get(url, data=None, timeout=240):
                                  headers={'Content-Type': 'application/json', 'User-Agent': 'idea-tester'})
     with urllib.request.urlopen(req, timeout=timeout) as r: return r.read().decode()
 
+def yt(url):  # YouTube Data API call; on an error the reason goes to the log and None comes back (RSS is used then)
+    try: return json.loads(get(url))
+    except urllib.error.HTTPError as e:
+        try: why = json.loads(e.read().decode())['error']['message']
+        except Exception: why = str(e)
+        print('  YouTube API error:', e.code, why[:200]); return None
+
 def channel_id(ch):
     ch = ch.strip()
     if re.fullmatch(r'UC[\w-]{22}', ch): return ch
     handle = ch.split('youtube.com/')[-1].split('/')[0] if 'youtube.com/' in ch else ch
     handle = handle.lstrip('@')
     if YK:
-        j = json.loads(get('https://www.googleapis.com/youtube/v3/channels?' + urllib.parse.urlencode({'part': 'id', 'forHandle': '@' + handle, 'key': YK})))
-        if j.get('items'): return j['items'][0]['id']
+        j = yt('https://www.googleapis.com/youtube/v3/channels?' + urllib.parse.urlencode({'part': 'id', 'forHandle': '@' + handle, 'key': YK}))
+        if j and j.get('items'): return j['items'][0]['id']
     html = get(f'https://www.youtube.com/@{handle}')
     m = re.search(r'"(?:channelId|externalId)":"(UC[\w-]{22})"', html)
     return m.group(1) if m else None
@@ -44,11 +51,12 @@ def videos(cid):
         while True:
             q = {'part': 'snippet', 'playlistId': up, 'maxResults': 50, 'key': YK}
             if tok: q['pageToken'] = tok
-            j = json.loads(get('https://www.googleapis.com/youtube/v3/playlistItems?' + urllib.parse.urlencode(q)))
+            j = yt('https://www.googleapis.com/youtube/v3/playlistItems?' + urllib.parse.urlencode(q))
+            if j is None: out = []; break
             out += [(i['snippet']['resourceId']['videoId'], i['snippet']['title']) for i in j.get('items', [])]
             tok = j.get('nextPageToken')
             if not tok: break
-    else:
+    if not out:
         x = ET.fromstring(get(f'https://www.youtube.com/feeds/videos.xml?channel_id={cid}'))
         ns = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015'}
         out = [(e.find('yt:videoId', ns).text, e.find('a:title', ns).text) for e in x.findall('a:entry', ns)]

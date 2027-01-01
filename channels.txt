@@ -1,2 +1,2 @@
 # one channel per line: @handle, a channel URL or a UC... id
-@iqcapital_io
+UCa8rgzIMKFx2uJHVsf0oqjg
