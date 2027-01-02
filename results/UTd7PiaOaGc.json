@@ -1,0 +1,30 @@
+{
+ "source": "https://www.youtube.com/watch?v=UTd7PiaOaGc",
+ "title": "Simeon's 3 Order Flow & Volume Profile Strategies",
+ "strategies": [
+  {
+   "name": "Value Area Breakout Fade (Failed Auction)",
+   "skipped": "Requires order flow indicators (CVD divergence, footprint chart delta aggression, and heatmap liquidity sweep) for entry confirmation."
+  },
+  {
+   "name": "Gold Trend Day Business Zone Reversal",
+   "skipped": "Requires order flow (CVD reversal, footprint delta), heatmap resting liquidity, and discretionary business/psychological zone identification."
+  },
+  {
+   "name": "VWAP 2nd Std Dev Scalping Reversal",
+   "skipped": "Requires VWAP 2nd standard deviation bands setup (unsupported setup type) and order flow / DOM speed confirmation."
+  },
+  {
+   "name": "Failed Auction Value Area Reversal (2-ге прочитання)",
+   "skipped": "Потребує рівнів Volume Profile (VAH/VAL/POC), аналізу ордерфлоу (дивергенція CVD, дельта футпринта) та теплової карти ліквідності (Heatmap/Bookmap)."
+  },
+  {
+   "name": "Gold Business Zone Liquidity Sweep (2-ге прочитання)",
+   "skipped": "Вимагає використання теплової карти ліквідності (Heatmap), ордерфлоу (CVD, Footprint) та дискреційного визначення психологічних бізнес-зон."
+  },
+  {
+   "name": "VWAP 2nd SD Mean Reversion Scalp (2-ге прочитання)",
+   "skipped": "Використовує 2-ге стандартне відхилення VWAP (відсутнє в доступних типах сетапу), а також потребує підтвердження від ордерфлоу (CVD, футпринт, швидкість стакана)."
+  }
+ ]
+}

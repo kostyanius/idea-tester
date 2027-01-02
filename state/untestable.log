@@ -1,1 +1,9 @@
 Hk2kAEa9phM	Стратегія вимагає одночасного моніторингу графіків та VWAP 7 найбільших акцій США (Nvidia, Apple, Meta тощо), оцінки теплової карти та новин через AI, а також містить дискреційні правила виходу (через 4-5 хвилин імпульсу) та ручного вибору між NQ і ES залежно від доларового ризику.
+UTd7PiaOaGc	Requires order flow indicators (CVD divergence, footprint chart delta aggression, and heatmap liquidity sweep) for entry confirmation.
+UTd7PiaOaGc	Requires order flow (CVD reversal, footprint delta), heatmap resting liquidity, and discretionary business/psychological zone identification.
+UTd7PiaOaGc	Requires VWAP 2nd standard deviation bands setup (unsupported setup type) and order flow / DOM speed confirmation.
+UTd7PiaOaGc	Потребує рівнів Volume Profile (VAH/VAL/POC), аналізу ордерфлоу (дивергенція CVD, дельта футпринта) та теплової карти ліквідності (Heatmap/Bookmap).
+UTd7PiaOaGc	Вимагає використання теплової карти ліквідності (Heatmap), ордерфлоу (CVD, Footprint) та дискреційного визначення психологічних бізнес-зон.
+UTd7PiaOaGc	Використовує 2-ге стандартне відхилення VWAP (відсутнє в доступних типах сетапу), а також потребує підтвердження від ордерфлоу (CVD, футпринт, швидкість стакана).
+b9xQ_Fa7ZIw	Requires discretionary multi-timeframe ICT concepts (Draw on Liquidity, NWOG, HTF fair value gaps, SMT divergence between NQ and ES, and 15s-2m inverse FVG entry).
+b9xQ_Fa7ZIw	Стратегія спирається на дискреційний аналіз кількох таймфреймів (від Daily до 15m) для пошуку незакритих FVG, міжринкову дивергенцію SMT (ES проти NQ), суб'єктивні зони маніпуляції та низькоопірної ліквідності (LRL), а також вхід на мікро-таймфреймах (15с-2хв), що не підтримується бектестером.

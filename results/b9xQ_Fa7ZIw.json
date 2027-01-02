@@ -1,0 +1,14 @@
+{
+ "source": "https://www.youtube.com/watch?v=b9xQ_Fa7ZIw",
+ "title": "ICT/SMC NY AM Session Cross-Market Draw on Liquidity Strategy",
+ "strategies": [
+  {
+   "name": "ICT NWOG & SMT Cross-Market NY AM Strategy",
+   "skipped": "Requires discretionary multi-timeframe ICT concepts (Draw on Liquidity, NWOG, HTF fair value gaps, SMT divergence between NQ and ES, and 15s-2m inverse FVG entry)."
+  },
+  {
+   "name": "ICT AM Session DOL FVG Reversal (2-ге прочитання)",
+   "skipped": "Стратегія спирається на дискреційний аналіз кількох таймфреймів (від Daily до 15m) для пошуку незакритих FVG, міжринкову дивергенцію SMT (ES проти NQ), суб'єктивні зони маніпуляції та низькоопірної ліквідності (LRL), а також вхід на мікро-таймфреймах (15с-2хв), що не підтримується бектестером."
+  }
+ ]
+}

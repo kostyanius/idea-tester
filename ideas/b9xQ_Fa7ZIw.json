@@ -1,0 +1,92 @@
+{
+ "title": "ICT/SMC NY AM Session Cross-Market Draw on Liquidity Strategy",
+ "summary_uk": "Стратегія базується на визначенні глобальної цілі ліквідності (DOL: NWOG, рівні максимуми/мінімуми, HTF FVG) з використанням крос-ринкового SMT-аналізу між NQ та ES. Вхід здійснюється в ранкову нью-йоркську сесію (09:30-11:00) на молодшому таймфреймі (1m/2m) після інверсії маніпуляційного руху в перший FVG. Автор заявляє про понад $166,000 виплат у проп-фірмах за 11 місяців із вінрейтом 60-70%.",
+ "strategies": [
+  {
+   "name": "ICT NWOG & SMT Cross-Market NY AM Strategy",
+   "testable": false,
+   "why_not": "Requires discretionary multi-timeframe ICT concepts (Draw on Liquidity, NWOG, HTF fair value gaps, SMT divergence between NQ and ES, and 15s-2m inverse FVG entry).",
+   "instruments": [
+    "US100",
+    "US500"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "11:00"
+   ],
+   "tf": 2,
+   "rules_uk": "1. Торгівля виключно в ранкову нью-йоркську сесію з 09:30 до 11:00 за Нью-Йорком.\n2. Визначити напрямок ринку (Draw on Liquidity, DOL) на вищих таймфреймах (15m - Daily): новий тижневий відкритий гвинт (NWOG), рівні максимуми/мінімуми (EQL/EQH), data high/low або HTF FVG.\n3. Під час відкриття 09:30 ціна маніпулює в зону дисконту/преміуму або HTF FVG/NWOG.\n4. На 1m/2m/15s таймфреймі чекаємо інверсію маніпуляційної ноги (пробиття/дисреспект FVG) та підтвердження через SMT-дивергенцію між NQ та ES.\n5. Вхід на першому сформованому FVG у напрямку розподілу.\n6. Стоп-лосс ставиться за локальний мінімум/максимум свічки маніпуляції.\n7. Тейк-профіт — на визначеному рівні DOL (NWOG, HTF FVG або рівні максимуми/мінімуми). Перехід у безубиток після зняття внутрішнього хаю/лою.",
+   "evidence": {
+    "setup": "03:13 NY AM session 9:30 to 11:00 AM Eastern time; 04:06 NWOG, data high/low, equal highs/lows as DOL; 46:21 manipulation leg at 9:30 open and inversion on 2m TF",
+    "stop": "49:19 stop loss always goes below the wick of the manipulation candle into the first presented FVG",
+    "target": "05:19 target NWOG fill or DOL levels; 49:29 target whole range to the DOL",
+    "filters": "09:34 SMT divergence with ES; 18:25 long only in discount of current price range; 28:00 HTF respect vs disrespect"
+   },
+   "reading": 1
+  },
+  {
+   "name": "ICT AM Session DOL FVG Reversal (2-ге прочитання)",
+   "testable": false,
+   "why_not": "Стратегія спирається на дискреційний аналіз кількох таймфреймів (від Daily до 15m) для пошуку незакритих FVG, міжринкову дивергенцію SMT (ES проти NQ), суб'єктивні зони маніпуляції та низькоопірної ліквідності (LRL), а також вхід на мікро-таймфреймах (15с-2хв), що не підтримується бектестером.",
+   "instruments": [
+    "US100",
+    "US500"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "11:00"
+   ],
+   "tf": 2,
+   "setup": {
+    "type": "range_break",
+    "range": [
+     "09:30",
+     "09:45"
+    ],
+    "confirm": "wick",
+    "direction": "fade"
+   },
+   "entry_window": [
+    "09:30",
+    "11:00"
+   ],
+   "filters": [
+    {
+     "type": "mid_side"
+    }
+   ],
+   "stop": {
+    "type": "swing",
+    "bars": 3
+   },
+   "target": {
+    "type": "r",
+    "v": 3.0
+   },
+   "breakeven_at_r": 1.0,
+   "exit_time": "11:00",
+   "max_trades_day": 1,
+   "stop_after_win": true,
+   "rules_uk": "1. Визначити Draw on Liquidity (DOL) на денному/4H/15m графіку (рівні New Week Opening Gap, High/Low новин 8:30, незакриті FVG).\n2. Перевірити кореляцію та SMT-дивергенцію між NQ та ES.\n3. Дочекатися маніпуляційного руху після відкриття о 09:30 у бік протилежний DOL у зону дисконту (для лонгу) або преміуму (для шорту).\n4. На 1-2хв графіку дочекатися інверсії останнього імпульсу та ретесту першого сформованого Fair Value Gap (FVG).\n5. Вхід лімітним або маркет-ордером на дотику FVG без очікування закриття свічки.\n6. Стоп-лосс виставляється за екстремум свічки маніпуляції, що протестувала FVG.\n7. Тейк-профіт на рівні DOL (орієнтовно 3R-8R). Переведення в безубиток при оновленні внутрішнього екстремуму.",
+   "evidence": {
+    "setup": "03:13 'the New York AM session because that's the only session that I trade, right? ... 9:30 to 11:00 AM Eastern', 47:49 'the only thing I wait for is for the first fair value gap to get respected... highest time frame first presented is this two-minute'",
+    "stop": "49:19 'Stop loss below the wick that manipulated into the first presented'",
+    "target": "49:25 'my target was this whole range right here, to the DOL', 50:19 'Sometimes it can be 3R, 5R, because it always depends on where my DOL sits'",
+    "filters": "18:25 'Before I take my entry, I always want to be in discount from the current price range', 09:34 'prints an SMT divergence with ES'"
+   },
+   "reading": 2
+  }
+ ],
+ "check": {
+  "ok": true,
+  "score": 10,
+  "issues": []
+ },
+ "models": {
+  "tr": "gemini-3.5-flash-lite",
+  "rules": "gemini-flash-latest"
+ },
+ "source": "https://www.youtube.com/watch?v=b9xQ_Fa7ZIw"
+}

@@ -1,0 +1,312 @@
+{
+ "title": "Simeon's 3 Order Flow & Volume Profile Strategies",
+ "summary_uk": "Трейдер Симеон презентує три стратегії обсягового аналізу (Order Flow): контртрендовий вхід при невдалому аукціоні від межі Value Area, розворот Gold від психологічних рівнів у трендові дні та скальпінг від 2-ї стандартної девіації VWAP. Автор заявляє про 60-65% ймовірність досягнення POC при невдалому аукціоні, співвідношення ризику до прибутку від 1:4 до 1:6 у трендових розворотах та 70% ймовірність повернення ціни від 2-ї девіації VWAP.",
+ "strategies": [
+  {
+   "name": "Value Area Breakout Fade (Failed Auction)",
+   "testable": false,
+   "why_not": "Requires order flow indicators (CVD divergence, footprint chart delta aggression, and heatmap liquidity sweep) for entry confirmation.",
+   "instruments": [
+    "XAUUSD",
+    "US100"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 5,
+   "setup": {
+    "type": "range_break",
+    "range": [
+     "09:30",
+     "10:30"
+    ],
+    "confirm": "close",
+    "direction": "fade"
+   },
+   "entry_window": [
+    "10:30",
+    "15:00"
+   ],
+   "filters": [
+    {
+     "type": "range_pct",
+     "min": 0.0,
+     "max": 1.5
+    }
+   ],
+   "stop": {
+    "type": "swing",
+    "bars": 3
+   },
+   "target": {
+    "type": "r",
+    "v": 1.5
+   },
+   "breakeven_at_r": null,
+   "exit_time": "15:55",
+   "max_trades_day": 2,
+   "stop_after_win": true,
+   "rules_uk": "1. Застосовується в дні консолідації (флет) на Gold та Nasdaq.\n2. Визначається зона вартості (Value Area / діапазон 09:30-10:30).\n3. При спробі пробою VAH або VAL та швидкому поверненні ціни назад у діапазон відкривається угода в протилежному напрямку (fade).\n4. Обов'язкове підтвердження через CVD дивергенцію, агресію на футпринті та зняття ліквідності на хитмапі.\n5. Стоп-лосс встановлюється за рівень ліквідності / свінг-хай, ціль — POC (Point of Control / 50% діапазону) або протилежна межа Value Area.",
+   "evidence": {
+    "setup": "[07:49] failed auction... price moved above value area but was rejected and came back in",
+    "stop": "[16:35] stop loss depends on heat map, put it above resting liquidity level",
+    "target": "[12:35] poke (POC) is my first target, then target the other side of value area",
+    "filters": "[14:15] work a lot in gold and also in Nasdaq... especially for consolidation market"
+   },
+   "reading": 1
+  },
+  {
+   "name": "Gold Trend Day Business Zone Reversal",
+   "testable": false,
+   "why_not": "Requires order flow (CVD reversal, footprint delta), heatmap resting liquidity, and discretionary business/psychological zone identification.",
+   "instruments": [
+    "XAUUSD"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 5,
+   "setup": {
+    "type": "range_break",
+    "range": [
+     "09:30",
+     "10:30"
+    ],
+    "confirm": "wick",
+    "direction": "fade"
+   },
+   "entry_window": [
+    "10:30",
+    "15:00"
+   ],
+   "filters": [],
+   "stop": {
+    "type": "atr",
+    "k": 1.0
+   },
+   "target": {
+    "type": "r",
+    "v": 4.0
+   },
+   "breakeven_at_r": null,
+   "exit_time": "15:55",
+   "max_trades_day": 2,
+   "stop_after_win": true,
+   "rules_uk": "1. Використовується виключно для Gold під час сильних трендових днів.\n2. Під час сильного руху вгору/вниз ціна залишає великий пул стоп-наказів (ліквідності).\n3. Очікується реакція від психологічного/бізнес-рівня (круглих чисел) та підтвердження розвороту через негативний CVD та футпринт.\n4. Вхід у продаж (шорт) на закритті 2-ї ведмежої свічки 5m.\n5. Стоп-лосс дуже короткий (за вихідну точку / ATR), ціль — найближчий свінг-лоу (співвідношення RR 1:4 - 1:6).",
+   "evidence": {
+    "setup": "[21:30] on directional days in gold, take liquidity back... previous business zone psychological level",
+    "stop": "[28:15] tiny stop loss based on ATR of the day",
+    "target": "[27:41] target the closest swing low, gives 1 to 4 or 1 to 5 R:R",
+    "filters": "[23:28] working very good only in directional days... especially for gold"
+   },
+   "reading": 1
+  },
+  {
+   "name": "VWAP 2nd Std Dev Scalping Reversal",
+   "testable": false,
+   "why_not": "Requires VWAP 2nd standard deviation bands setup (unsupported setup type) and order flow / DOM speed confirmation.",
+   "instruments": [
+    "US100",
+    "XAUUSD"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 1,
+   "setup": {
+    "type": "vwap_cross",
+    "direction": "fade"
+   },
+   "entry_window": [
+    "09:30",
+    "15:30"
+   ],
+   "filters": [
+    {
+     "type": "range_pct",
+     "min": 0.0,
+     "max": 1.5
+    }
+   ],
+   "stop": {
+    "type": "swing",
+    "bars": 2
+   },
+   "target": {
+    "type": "r",
+    "v": 1.5
+   },
+   "breakeven_at_r": null,
+   "exit_time": "15:55",
+   "max_trades_day": 5,
+   "stop_after_win": false,
+   "rules_uk": "1. Працює лише у дні консолідації (флет).\n2. На 1m/5m графіку натягується денний VWAP з 1-ю та 2-ю стандартними девіаціями.\n3. При досягненні 2-ї стандартної девіації (існує 70% ймовірність повернення ціни до балансу) шукається розворот.\n4. Підтвердження входу здійснюється за допомогою CVD та швидкості стакана (speed of book).\n5. Вхід після закриття розворотної свічки, стоп-лосс на 20-30% вище ґнота розворотної свічки, ціль — 1-ша стандартна девіація VWAP.",
+   "evidence": {
+    "setup": "[30:31] hit the second standard deviation of VWAP in balanced day, 70% chance for reversal",
+    "stop": "[34:19] stop just 20-30% above the wick of this reversal candle",
+    "target": "[33:56] target is the first standard deviation band",
+    "filters": "[34:36] use this strategy on consolidation day, on trending day you get stopped out"
+   },
+   "reading": 1
+  },
+  {
+   "name": "Failed Auction Value Area Reversal (2-ге прочитання)",
+   "testable": false,
+   "why_not": "Потребує рівнів Volume Profile (VAH/VAL/POC), аналізу ордерфлоу (дивергенція CVD, дельта футпринта) та теплової карти ліквідності (Heatmap/Bookmap).",
+   "instruments": [
+    "XAUUSD",
+    "US100"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 5,
+   "setup": {
+    "type": "range_break",
+    "range": [
+     "09:30",
+     "16:00"
+    ],
+    "confirm": "wick",
+    "direction": "fade"
+   },
+   "entry_window": [
+    "09:30",
+    "15:30"
+   ],
+   "filters": [],
+   "stop": {
+    "type": "swing",
+    "bars": 3
+   },
+   "target": {
+    "type": "r",
+    "v": 2
+   },
+   "breakeven_at_r": null,
+   "exit_time": "15:55",
+   "max_trades_day": 2,
+   "stop_after_win": true,
+   "rules_uk": "1. Працює тільки під час консолідації/балансу ринку. 2. Ціна виходить за межі Value Area High (або Low) та знімає ліквідність над VAH/VAL. 3. Підтвердження входу: дивергенція на CVD (CVD падає при зростанні ціни) та дельта продавців/агресія на другій свічці футпринта. 4. Вхід ринковим ордером при поверненні в Value Area. 5. Стоп-лосс встановлюється над знятим рівнем ліквідності. 6. Перша ціль — POC (Point of Control), друга ціль — протилежна межа Value Area.",
+   "evidence": {
+    "setup": "[08:14] liquidity sweep over here on the top of value area... wait for objective reaction",
+    "stop": "[17:01] I going to be above that liquidity... closest liquidity level",
+    "target": "[12:35] the pock is my first target, then I going to target the other side of the value area",
+    "filters": "[04:16] we stay in this area... market is in consolidation stage"
+   },
+   "reading": 2
+  },
+  {
+   "name": "Gold Business Zone Liquidity Sweep (2-ге прочитання)",
+   "testable": false,
+   "why_not": "Вимагає використання теплової карти ліквідності (Heatmap), ордерфлоу (CVD, Footprint) та дискреційного визначення психологічних бізнес-зон.",
+   "instruments": [
+    "XAUUSD"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 15,
+   "setup": {
+    "type": "level_break",
+    "level": "pdh_pdl",
+    "confirm": "wick",
+    "direction": "fade"
+   },
+   "entry_window": [
+    "09:30",
+    "15:30"
+   ],
+   "filters": [],
+   "stop": {
+    "type": "atr",
+    "k": 1
+   },
+   "target": {
+    "type": "r",
+    "v": 5
+   },
+   "breakeven_at_r": null,
+   "exit_time": "15:55",
+   "max_trades_day": 2,
+   "stop_after_win": true,
+   "rules_uk": "1. Застосовується в сильно трендові/дистрибутивні дні на золото (XAUUSD). 2. Ціна зростає і протестовує ключову психологічну бізнес-зону (наприклад, 1900, 1950) із накопиченою ліквідністю на Heatmap. 3. Підтвердження розвороту: CVD розвертається в мінус, на футпринті з'являється агресія продавців. 4. Вхід шорт на закритті другої ведмежої свічки (на 5m/15m). 5. Дуже вузький стоп-лосс над бізнес-зоною / з урахуванням ATR. 6. Ціль — найближчий swing low / накопичені стопи покупців (мінімальне RR від 1:4 до 1:6).",
+   "evidence": {
+    "setup": "[23:36] from here I'm going to looking for reaction to take that liquidity to the upside... especially for gold",
+    "stop": "[28:15] depends of ATR of the day... put the stop a little bit above psychological level",
+    "target": "[27:41] target can be... the first liquidity which we left, the closest swing low",
+    "filters": "[23:28] working very good only in directional days"
+   },
+   "reading": 2
+  },
+  {
+   "name": "VWAP 2nd SD Mean Reversion Scalp (2-ге прочитання)",
+   "testable": false,
+   "why_not": "Використовує 2-ге стандартне відхилення VWAP (відсутнє в доступних типах сетапу), а також потребує підтвердження від ордерфлоу (CVD, футпринт, швидкість стакана).",
+   "instruments": [
+    "US100",
+    "XAUUSD"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 1,
+   "setup": {
+    "type": "vwap_cross",
+    "direction": "fade"
+   },
+   "entry_window": [
+    "09:30",
+    "15:30"
+   ],
+   "filters": [],
+   "stop": {
+    "type": "swing",
+    "bars": 2
+   },
+   "target": {
+    "type": "r",
+    "v": 1.5
+   },
+   "breakeven_at_r": null,
+   "exit_time": "15:55",
+   "max_trades_day": 5,
+   "stop_after_win": false,
+   "rules_uk": "1. Торгується виключно в дні консолідації (флет). 2. Ціна торкається або заходить за 2-ге стандартне відхилення VWAP. 3. Очікуємо підтвердження розвороту на 1-хвилинному таймфреймі (агресія продавців, негативний CVD, сповільнення стакана). 4. Вхід у бік повернення до середнього. 5. Стоп-лосс встановлюється на 20-30% вище гноту розворотної свічки. 6. Головна ціль — повернення до 1-го стандартного відхилення VWAP.",
+   "evidence": {
+    "setup": "[30:31] hit the last standard deviation... 2nd standard deviation, 70% chance for reversal",
+    "stop": "[34:19] stop just 20 30% above the wick of reversal candle",
+    "target": "[31:40] go from the second to the first standard deviation",
+    "filters": "[34:33] use this strategy on consolidation day... if you try to use every single day don't work"
+   },
+   "reading": 2
+  }
+ ],
+ "check": {
+  "ok": false,
+  "score": 5,
+  "issues": [
+   "Вигадано фіксований діапазон сетапу (09:30-10:30): спікер використовує профілі об'єму (Volume Profile) та бізнес-зони, а не часовий діапазон",
+   "Невідповідність цілей (target): замість фіксованого R:R спікер вказує конкретні рівні — POC / протилежна межа Value Area, найближчий swing low та 1-ша девіація VWAP",
+   "Невірно вказано параметри стоп-лоссу: замість 'swing bars' спікер описує стоп за рівнем ліквідності з Heatmap (Стратегія 1), над психологічним рівнем з урахуванням ATR (Стратегія 2) та на 20-30% вище ґнота свічки (Стратегія 3)",
+   "Вигадані параметри виконання: час виходу (15:55), сесія (09:30-16:00), max_trades_day та stop_after_win у транскрипті не згадуються"
+  ]
+ },
+ "models": {
+  "tr": "gemini-3.5-flash-lite",
+  "rules": "gemini-3.5-flash"
+ },
+ "source": "https://www.youtube.com/watch?v=UTd7PiaOaGc"
+}
