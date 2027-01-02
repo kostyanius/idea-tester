@@ -204,7 +204,7 @@ def main():
         for ch in [l.strip() for l in open('channels.txt') if l.strip() and not l.startswith('#')] if os.path.exists('channels.txt') else []:
             try: cid = channel_id(ch); vs = videos(cid) if cid else []
             except Exception as e: print('channel', ch, e); continue
-            print(ch, cid, len(vs), 'videos,', sum(v in seen for v, _ in vs), 'done')
+            print(ch, cid, len(vs), 'videos,', sum(v[0] in seen for v in vs), 'done')
             later = json.load(open(LATER)) if os.path.exists(LATER) else {}
             for vid, title, desc in vs:
                 if vid in seen or vid in later: continue
