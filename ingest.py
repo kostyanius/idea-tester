@@ -1,4 +1,4 @@
-"""idea-tester ingest v11: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
+"""idea-tester ingest v12: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
 -> transcripts/<id>.txt -> Gemini Flash extracts the rules from the TEXT and checks them -> ideas/<id>.json.
 Transcripts are kept in the Actions cache (not in the public repo), so re-extracting later costs only text. manual/*.txt: a transcript, or a line with a link.
 env: GEMINI_API_KEY (required), YT_API_KEY (optional: full channel history; else the last 15 videos via RSS),
@@ -219,7 +219,25 @@ def main():
                 one(vid, f'https://www.youtube.com/watch?v={vid}', title=title)
     except Quota as q:
         print(f'gemini quota used up ({q}), the rest next run')
+    write_later()
     print('processed', done)
+
+def write_later():
+    # (v12) the skipped videos as a page to read on GitHub: grouped, with links, to watch when an order flow feed exists
+    if not os.path.exists(LATER): return
+    later = json.load(open(LATER))
+    names = {'orderflow': 'Ордерфлоу: дельта / footprint (тестоване, коли буде фід угод зі стороною агресора)',
+             'dom': 'Стакан / ліквідність: Bookmap, DOM, теплова карта (потрібна історія стакану)',
+             'no_rules': 'Без правил: мотивація, реклама, історія, пародії'}
+    out = ['# Відкладені відео', '', 'Сюди потрапляють відео, які не можна перевірити на свічках. Квоту на них не витрачено.',
+           'Щоб повернути категорію в чергу, видали її записи з state/later.json.', '']
+    for cat in ('orderflow', 'dom', 'no_rules'):
+        items = [(v, x) for v, x in later.items() if x.get('category') == cat]
+        if not items: continue
+        out += [f'## {names[cat]} — {len(items)}', '']
+        out += [f"- [{x.get('title', v)}](https://www.youtube.com/watch?v={v}) — {x.get('reason', '')}" for v, x in items]
+        out.append('')
+    open('LATER.md', 'w', encoding='utf-8').write('\n'.join(out))
 
 if __name__ == '__main__':
     main()
