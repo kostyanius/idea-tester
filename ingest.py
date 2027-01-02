@@ -101,7 +101,7 @@ def gemini(role, parts, as_json=True):
         model = ROLES[role][CUR[role]]
         url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GK}'
         try:
-            t1 = time.time(); j = json.loads(get(url, body))
+            t1 = time.time(); j = json.loads(get(url, body, timeout=420 if role == 'rules' else 240))
             u = j.get('usageMetadata', {})
             print(f'  {role} {model} {time.time() - t1:.0f} s, {u.get("promptTokenCount", "?")} tokens in')
             txt = ''.join(p.get('text', '') for p in j['candidates'][0]['content']['parts'])
