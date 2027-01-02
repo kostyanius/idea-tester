@@ -54,3 +54,8 @@ doesn't hide a good entry. VWAPs are volume weighted (Dukascopy volume). Costs p
 - The best combination is picked on 2020-2023 only and judged on 2024-2026, which it never saw.
 - ⭐ ЦІКАВО: picked >= +0.05R and unseen >= +0.08R with PF >= 1.15. 🔎 варто глянути: both > +0.03R, or >= 70% of the
   combinations positive with the unseen-period median > +0.02R. Those go to a manual check, never straight to a bot.
+
+## Triage (ingest v11)
+Before any transcript, Flash-Lite reads only the title and description and sorts the video: mechanical -> processed;
+orderflow (delta / footprint), dom (order book, Bookmap, heatmap), no_rules -> state/later.json with the reason,
+no quota spent. To bring a category back (e.g. when footprint data exists), delete its entries from state/later.json.

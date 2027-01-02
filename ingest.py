@@ -1,4 +1,4 @@
-"""idea-tester ingest v10: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
+"""idea-tester ingest v11: new videos of the channels in channels.txt -> Gemini Flash-Lite transcribes the video (link, no download)
 -> transcripts/<id>.txt -> Gemini Flash extracts the rules from the TEXT and checks them -> ideas/<id>.json.
 Transcripts are kept in the Actions cache (not in the public repo), so re-extracting later costs only text. manual/*.txt: a transcript, or a line with a link.
 env: GEMINI_API_KEY (required), YT_API_KEY (optional: full channel history; else the last 15 videos via RSS),
@@ -53,13 +53,13 @@ def videos(cid):
             if tok: q['pageToken'] = tok
             j = yt('https://www.googleapis.com/youtube/v3/playlistItems?' + urllib.parse.urlencode(q))
             if j is None: out = []; break
-            out += [(i['snippet']['resourceId']['videoId'], i['snippet']['title']) for i in j.get('items', [])]
+            out += [(i['snippet']['resourceId']['videoId'], i['snippet']['title'], i['snippet'].get('description', '')) for i in j.get('items', [])]
             tok = j.get('nextPageToken')
             if not tok: break
     if not out:
         x = ET.fromstring(get(f'https://www.youtube.com/feeds/videos.xml?channel_id={cid}'))
-        ns = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015'}
-        out = [(e.find('yt:videoId', ns).text, e.find('a:title', ns).text) for e in x.findall('a:entry', ns)]
+        ns = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015', 'm': 'http://search.yahoo.com/mrss/'}
+        out = [(e.find('yt:videoId', ns).text, e.find('a:title', ns).text, (e.find('.//m:description', ns).text or '') if e.find('.//m:description', ns) is not None else '') for e in x.findall('a:entry', ns)]
     return out
 
 PROMPT = """You are extracting TESTABLE trading rules from a trading video/transcript for an automatic backtester.
@@ -159,6 +159,20 @@ def extract(txt):
     if doc is not None: doc['models'] = {k: ROLES[k][min(CUR[k], len(ROLES[k]) - 1)] for k in ROLES}
     return doc
 
+TRIAGE = """Classify this trading YouTube video by its title and description only. Output ONLY JSON:
+{"category": "mechanical" | "orderflow" | "dom" | "no_rules", "reason": "a few words"}
+- mechanical: it likely explains a strategy with rules on price, time, levels, indicators, VWAP, ranges, sessions,
+  statistics (also interviews or live sessions where such a strategy is explained) - testable on candles
+- orderflow: the edge is delta, footprint, cumulative delta, aggressive buyers/sellers, tape reading
+- dom: the edge is the order book: Bookmap, DOM, liquidity heatmap, resting orders, iceberg, spoofing
+- no_rules: motivation, lifestyle, news, history, parody, prop-firm ads, psychology, no strategy
+When unsure between mechanical and another category, answer mechanical."""
+LATER = 'state/later.json'
+
+def triage(title, desc):
+    r = gemini('tr', [{'text': TRIAGE + f'\nTITLE: {title}\nDESCRIPTION: {desc[:3000]}'}])
+    return (r or {}).get('category', 'mechanical'), (r or {}).get('reason', '')
+
 def save(vid, src, doc):
     doc['source'] = src; os.makedirs('ideas', exist_ok=True)
     json.dump(doc, open(f'ideas/{vid}.json', 'w'), ensure_ascii=False, indent=1)
@@ -191,9 +205,16 @@ def main():
             try: cid = channel_id(ch); vs = videos(cid) if cid else []
             except Exception as e: print('channel', ch, e); continue
             print(ch, cid, len(vs), 'videos,', sum(v in seen for v, _ in vs), 'done')
-            for vid, title in vs:
-                if vid in seen: continue
+            later = json.load(open(LATER)) if os.path.exists(LATER) else {}
+            for vid, title, desc in vs:
+                if vid in seen or vid in later: continue
                 if done >= MAXV: break
+                cat, why = triage(title, desc)
+                if cat != 'mechanical':
+                    # (v11) order flow / order book / no rules: no transcript, no Flash; kept to come back to when the data exists
+                    print('skip', vid, cat, '-', title, '|', why)
+                    later[vid] = {'title': title, 'category': cat, 'reason': why, 'channel': ch}
+                    json.dump(later, open(LATER, 'w'), ensure_ascii=False, indent=1); continue
                 print('video', vid, title)
                 one(vid, f'https://www.youtube.com/watch?v={vid}', title=title)
     except Quota as q:
