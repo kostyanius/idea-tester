@@ -1,0 +1,225 @@
+{
+ "title": "Alex Breakfast Box 83% Stat Strategy",
+ "summary_uk": "Стратегія 'Breakfast Box' базується на статистичному спостереженні, що у 83% випадків екстремум першої години торгової сесії (09:30-10:30) на NQ оновлюється до 12:00. Входи здійснюються за напрямком закриття першої години вище/нижче 50% діапазону та показників VWAP з ціллю пробиття максимуму/мінімуму. Заявлений результат — понад $100,000 за 100 днів з вінрейтом 65-75%.",
+ "strategies": [
+  {
+   "name": "Breakfast Box 10:30 Range Break",
+   "testable": true,
+   "why_not": "",
+   "instruments": [
+    "US100"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 5,
+   "setup": {
+    "type": "range_break",
+    "range": [
+     "09:30",
+     "10:30"
+    ],
+    "confirm": "close",
+    "direction": "with",
+    "side": "long"
+   },
+   "entry_window": [
+    "10:30",
+    "12:00"
+   ],
+   "filters": [
+    {
+     "type": "vwap_side"
+    }
+   ],
+   "stop": {
+    "type": "range_mid"
+   },
+   "target": {
+    "type": "r",
+    "v": 1.5
+   },
+   "breakeven_at_r": 1.0,
+   "exit_time": "15:55",
+   "max_trades_day": 1,
+   "stop_after_win": true,
+   "rules_uk": "Формується діапазон першої години сесії (09:30-10:30). Якщо на 10:30 ціна закривається у верхній половині (вище 50% діапазону) та знаходиться вище сесійного VWAP, відкривається Long позиція при пробої максимуму першої години. Стоп-лосс розміщується на рівні 50% діапазону першої години. Ціль — від 1R до 2.5R.",
+   "evidence": {
+    "setup": "[03:41] coined it the breakfast box... first hour of the session; [08:22] if we close at 10:30... above 50%, we have a higher likelihood that we take the high",
+    "stop": "[19:30] the stop should always be right below 50%",
+    "target": "[01:15] targeting the high; [33:13] one to two, one to two and a half",
+    "filters": "[11:42] above two of the most important VWAPs... overnight open and 9:30 open; [20:25] focusing on the top of the breakfast box has a 10% more lucrative chance"
+   },
+   "reading": 1
+  },
+  {
+   "name": "Breakfast Box Mid-Range VWAP Rejection",
+   "testable": true,
+   "why_not": "",
+   "instruments": [
+    "US100"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 5,
+   "setup": {
+    "type": "vwap_cross",
+    "direction": "with"
+   },
+   "entry_window": [
+    "10:15",
+    "11:30"
+   ],
+   "filters": [
+    {
+     "type": "vwap_side"
+    }
+   ],
+   "stop": {
+    "type": "swing",
+    "bars": 3
+   },
+   "target": {
+    "type": "r",
+    "v": 1.0
+   },
+   "breakeven_at_r": null,
+   "exit_time": "15:55",
+   "max_trades_day": 2,
+   "stop_after_win": true,
+   "rules_uk": "Ранній вхід між 10:15 та 10:30, коли ціна знаходиться близько 50% діапазону та тестує VWAP. При відбої та закритті вище VWAP відкривається Long позиція зі стоп-лоссом під локальний свінг/свічку. Фіксація прибутку 1R (швидка фіксація до тесту максимуму першої години).",
+   "evidence": {
+    "setup": "[01:03] 10:26 a.m. has always been the best entry if we're close to VWAP and 50%; [13:35] trigger... VWAP or 50% of the range",
+    "stop": "[45:51] stop under that candle... right above 50%",
+    "target": "[32:48] as soon as I hit a one-to-one, I would just get out of the trade",
+    "filters": "[15:00] get in as close to 50% of the range, which is usually where the VWAPs are going to be"
+   },
+   "reading": 1
+  },
+  {
+   "name": "Breakfast Box Range Break (2-ге прочитання)",
+   "testable": true,
+   "why_not": "",
+   "instruments": [
+    "US100"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 5,
+   "setup": {
+    "type": "range_break",
+    "range": [
+     "09:30",
+     "10:30"
+    ],
+    "confirm": "close",
+    "direction": "with"
+   },
+   "entry_window": [
+    "10:30",
+    "12:00"
+   ],
+   "filters": [
+    {
+     "type": "vwap_side"
+    }
+   ],
+   "stop": {
+    "type": "range_mid"
+   },
+   "target": {
+    "type": "r",
+    "v": 1.0
+   },
+   "breakeven_at_r": 1.0,
+   "exit_time": "12:00",
+   "max_trades_day": 1,
+   "stop_after_win": true,
+   "rules_uk": "Визначення діапазону першої години (09:30-10:30). При закритті свічки після 10:30 вище або нижче діапазону входимо в бік пробою. Фільтр VWAP: лонг якщо ціна вище VWAP, шорт якщо нижче. Стоп-лосс встановлюється на 50% діапазону Breakfast Box. Ціль — 1R (або закриття позиції о 12:00).",
+   "evidence": {
+    "setup": "[03:39] I've coined it the breakfast box... first hour of the session 9:30 to 10:30",
+    "stop": "[19:25] the stop should always be right below 50%",
+    "target": "[32:37] targeting the high, one-to-one, as soon as I hit a one-to-one, I would just get out",
+    "filters": "[11:50] I would not take a trade unless you're above both of these VWAPs"
+   },
+   "reading": 2
+  },
+  {
+   "name": "Breakfast Box VWAP Bounce (2-ге прочитання)",
+   "testable": true,
+   "why_not": "",
+   "instruments": [
+    "US100"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 5,
+   "setup": {
+    "type": "vwap_cross",
+    "direction": "with"
+   },
+   "entry_window": [
+    "10:15",
+    "11:30"
+   ],
+   "filters": [
+    {
+     "type": "vwap_side"
+    }
+   ],
+   "stop": {
+    "type": "swing",
+    "bars": 3
+   },
+   "target": {
+    "type": "r",
+    "v": 2.0
+   },
+   "breakeven_at_r": 1.0,
+   "exit_time": "12:00",
+   "max_trades_day": 2,
+   "stop_after_win": true,
+   "rules_uk": "Вхід на відскоку/перетині VWAP в інтервалі 10:15–11:30 перед виходом з утренішнього діапазону. Торгівля тільки за напрямком VWAP. Стоп за локальний свінг (3 бари), ціль 2R або вихід о 12:00.",
+   "evidence": {
+    "setup": "[01:03] 10:26 a.m. has always been the best entry if we're close to VWAP and 50%",
+    "stop": "[21:18] somewhere between 6 and 7 points under the 50% mark / local candle low",
+    "target": "[33:10] targeting one-to-two, one-to-two and a half",
+    "filters": "[13:35] trigger is going to be VWAP or 50% of the range"
+   },
+   "reading": 2
+  }
+ ],
+ "agree": {
+  "same": 9,
+  "of": 10,
+  "diff": [
+   "target.v"
+  ]
+ },
+ "check": {
+  "ok": false,
+  "score": 3,
+  "issues": [
+   "Фундаментальна помилка в сетапі: максимум/мінімум першої години (Breakfast Box) є ціллю (Take Profit), а не точкою входу на пробій; автор торгує відскок від 50% діапазону та VWAP у напрямку тесту меж діапазону до 12:00",
+   "Пропущено обов'язковий фільтр кореляції з ES: автор багаторазово наголошує, що вхід заборонений, якщо ES не знаходиться одночасно вище/нижче обох VWAP та 50% свого діапазону",
+   "Не враховано наявність двох конкретних VWAP (овернайт із 18:00 та сесійний із 09:30); ціна повинна бути вище/нижче обох",
+   "Невірний час виходу (exit_time: 15:55) у першому та другому сетапах; статистика та торгівля автора жорстко обмежені полуднем (12:00)"
+  ]
+ },
+ "models": {
+  "tr": "gemini-3.5-flash-lite",
+  "rules": "gemini-flash-latest"
+ },
+ "source": "https://www.youtube.com/watch?v=fWr1U8-OAaw"
+}

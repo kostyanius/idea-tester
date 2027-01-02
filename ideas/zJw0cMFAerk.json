@@ -1,0 +1,10 @@
+{
+ "title": "Subatomic Support and Resistance Indicator Parody",
+ "summary_uk": "Відео є жартівливим або сатиричним скетчем про продаж індикатора «субатомних рівнів підтримки та опору» на основі квантових станів та електронів за мільйони доларів. Жодних реальних правил торгівлі чи стратегії не надано.",
+ "strategies": [],
+ "models": {
+  "tr": "gemini-3.5-flash-lite",
+  "rules": "gemini-flash-latest"
+ },
+ "source": "https://www.youtube.com/watch?v=zJw0cMFAerk"
+}
