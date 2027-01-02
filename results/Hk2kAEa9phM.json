@@ -1,0 +1,10 @@
+{
+ "source": "https://www.youtube.com/watch?v=Hk2kAEa9phM",
+ "title": "Dan's VWAP & 15-Min Opening Range Trap Strategy",
+ "strategies": [
+  {
+   "name": "15m OR Trap VWAP Reversal",
+   "skipped": "Стратегія вимагає одночасного моніторингу графіків та VWAP 7 найбільших акцій США (Nvidia, Apple, Meta тощо), оцінки теплової карти та новин через AI, а також містить дискреційні правила виходу (через 4-5 хвилин імпульсу) та ручного вибору між NQ і ES залежно від доларового ризику."
+  }
+ ]
+}

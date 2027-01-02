@@ -1,0 +1,62 @@
+{
+ "title": "Dan's VWAP & 15-Min Opening Range Trap Strategy",
+ "summary_uk": "Стратегія фокусується на пастках перших 15 хвилин нью-йоркської сесії (09:30–09:45). Очікується первинний хибний пробій межі відкривального діапазону з подальшим поверненням ціни та перетином сесійного VWAP, що підтверджується рухом найбільших акцій (Nvidia, Apple). Заявлений результат — 70–80% вінрейту при від'ємному співвідношенні ризику до прибутку.",
+ "strategies": [
+  {
+   "name": "15m OR Trap VWAP Reversal",
+   "testable": false,
+   "why_not": "Стратегія вимагає одночасного моніторингу графіків та VWAP 7 найбільших акцій США (Nvidia, Apple, Meta тощо), оцінки теплової карти та новин через AI, а також містить дискреційні правила виходу (через 4-5 хвилин імпульсу) та ручного вибору між NQ і ES залежно від доларового ризику.",
+   "instruments": [
+    "US100",
+    "US500"
+   ],
+   "tz": "America/New_York",
+   "session": [
+    "09:30",
+    "16:00"
+   ],
+   "tf": 1,
+   "setup": {
+    "type": "vwap_cross",
+    "direction": "fade"
+   },
+   "entry_window": [
+    "09:45",
+    "11:00"
+   ],
+   "filters": [],
+   "stop": {
+    "type": "swing",
+    "bars": 5
+   },
+   "target": {
+    "type": "ext",
+    "v": 0.0
+   },
+   "breakeven_at_r": null,
+   "exit_time": "11:00",
+   "max_trades_day": 1,
+   "stop_after_win": true,
+   "rules_uk": "1. Перші 15 хвилин сесії (09:30-09:45) не торгуються, формується Opening Range (OR).\n2. Очікується перший пробій ORH або ORL (пастка для роздрібних трейдерів).\n3. Після пробою ціна повертається до сесійного VWAP (від 09:30).\n4. Перевіряються топ-7 акцій (Nvidia, Apple тощо): вони мають підтверджувати розворот і розвертатися через власні VWAP.\n5. Вхід на закритті 1-хвилинної свічки під час перетину сесійного VWAP у напрямку розвороту.\n6. Стоп-лосс за локальний екстремум (Low/High пробою).\n7. Тейк-профіт: протилежна межа OR, овернайт VWAP (18:00) або закриття угоди вручну через 4-5 хвилин сприятливого руху.",
+   "evidence": {
+    "setup": "[09:31] letting the first 15 minutes play out... [11:39] waiting for a break of one side of the range... [13:30] pulled back to VWAP",
+    "stop": "[16:15] place my stop loss at the low... if it starts making new lows I'm wrong",
+    "target": "[17:08] get out at overnight VWAP or opening range high... take what the market gives [21:46] in at 10:10, out by 10:16",
+    "filters": "[06:00] looking at heat map... [13:57] look at charts for Nvidia, Apple... max 7 stocks breaking above VWAP"
+   },
+   "reading": 1
+  }
+ ],
+ "check": {
+  "ok": true,
+  "score": 9,
+  "issues": [
+   "Пропущено обов'язковий фільтр: сесійний VWAP має перебувати всередині 15-хвилинного Opening Range (якщо VWAP виходить за межі діапазону, день вважається трендовим і сетап не торгується)"
+  ]
+ },
+ "models": {
+  "tr": "gemini-3.5-flash-lite",
+  "rules": "gemini-flash-latest"
+ },
+ "source": "https://www.youtube.com/watch?v=Hk2kAEa9phM"
+}
