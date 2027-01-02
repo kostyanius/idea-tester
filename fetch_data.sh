@@ -10,9 +10,10 @@ for S in "$@"; do
   [ -n "${I[$S]:-}" ] || continue
   [ -f "data/$S.parquet" ] && continue
   echo "fetch $S"
-  npx -y dukascopy-node@latest -i "${I[$S]}" -from 2020-01-01 -to "$TO" -t m1 -f csv -dir raw -fn "$S" -s -r 3 -bs 30 -bp 200
+  npx -y dukascopy-node@latest -i "${I[$S]}" -from 2020-01-01 -to "$TO" -t m1 -v true -f csv -dir raw -fn "$S" -s -r 3 -bs 30 -bp 200
   python -c "
 import pandas as pd; d=pd.read_csv('raw/$S.csv')
-d=d[['timestamp','open','high','low','close']].astype({c:'float32' for c in ['open','high','low','close']})
+cols=[c for c in ['timestamp','open','high','low','close','volume'] if c in d.columns]
+d=d[cols].astype({c:'float32' for c in cols if c!='timestamp'})
 d.to_parquet('data/$S.parquet',compression='zstd'); print('$S', len(d))"
 done

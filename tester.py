@@ -1,4 +1,4 @@
-"""idea-tester tester v3: runs a strategy spec (JSON, see SPEC.md) on the minute data in data/*.parquet.
+"""idea-tester tester v4: runs a strategy spec (JSON, see SPEC.md) on the minute data in data/*.parquet.
 usage: python tester.py ideas/<file>.json [...]   -> results/<file>.json + a markdown summary on stdout"""
 import json, sys, os, math
 import numpy as np, pandas as pd
@@ -33,16 +33,23 @@ _prep = {}
 def prep(sym, tz, tf, s0, s1):  # the per-day arrays are the same for every variant of a spec: built once
     k = (sym, tz, tf, s0, s1)
     if k in _prep: return _prep[k]
-    d = load(sym, tz); out = []
+    d = load(sym, tz); out = []; eve = None
+    hasv = 'volume' in d.columns
     for day, g in d.groupby('day', sort=True):
         sess = g[(g.m >= s0) & (g.m < s1)]
+        pre = g[g.m < s0]; on = pd.concat([eve, pre]) if eve is not None else pre   # overnight: 18:00 the day before -> session open
+        eve = g[g.m >= 1080]
         if len(sess) < (s1 - s0) * 0.6: out.append((day, g, sess if len(sess) else None, None)); continue
         bb = bars(sess, tf)
         b = NS(o=bb.o.values, h=bb.h.values, l=bb.l.values, c=bb.c.values, m=bb.m.values)
         tp = (sess.high.values + sess.low.values + sess.close.values) / 3
+        v = np.clip(sess.volume.values, 1e-9, None) if hasv else np.ones(len(tp))     # (v4) real volume VWAPs when the data has volume
+        otp = ((on.high + on.low + on.close) / 3).values if len(on) else np.array([])
+        ov = (np.clip(on.volume.values, 1e-9, None) if hasv else np.ones(len(otp))) if len(on) else np.array([])
         x = NS(b=b, one=sess[['m', 'high', 'low', 'close']].values, vw_m=sess.m.values,
-               vw=np.cumsum(tp) / np.arange(1, len(tp) + 1), atr=(bb.h - bb.l).rolling(14, min_periods=3).mean().values,
-               pre=g[g.m < s0], open=sess.open.iloc[0])
+               vw=np.cumsum(tp * v) / np.cumsum(v),
+               ovw=((otp * ov).sum() + np.cumsum(tp * v)) / (ov.sum() + np.cumsum(v)),
+               atr=(bb.h - bb.l).rolling(14, min_periods=3).mean().values, pre=pre, open=sess.open.iloc[0])
         out.append((day, g, sess, x))
     _prep[k] = out; return out
 
@@ -67,6 +74,8 @@ def run(spec, sym):
         vw_min, vw_m = X.vw, X.vw_m
         def vwap_at(m):
             i = np.searchsorted(vw_m, m, side='right') - 1; return vw_min[max(i, 0)]
+        def ovwap_at(m):
+            i = np.searchsorted(vw_m, m, side='right') - 1; return X.ovw[max(i, 0)]
         emas = None
         if emaN:
             c = b.c; a = 2 / (emaN + 1); v = c[0] if ema_state is None else ema_state; emas = []
@@ -129,6 +138,16 @@ def run(spec, sym):
                 v, vp = vwap_at(mc - 1), vwap_at(m - 1)
                 if c > v and pc <= vp: dr = 1
                 elif c < v and pc >= vp: dr = -1
+            elif T == 'at_time':
+                # (v4) a decision at a set time: the side of the price vs 50% of the range so far and / or the VWAPs
+                if mc != hm(st['time']): continue
+                rs0 = hm(st.get('range_start', spec.get('session', ['09:30'])[0]))
+                sel = one[(one[:, 0] >= rs0) & (one[:, 0] < mc)]
+                if len(sel) < 5: continue
+                H, L = sel[:, 1].max(), sel[:, 2].min(); R = H - L; md = (H + L) / 2
+                refs = {'mid': md, 'vwap': vwap_at(mc - 1), 'ovwap': ovwap_at(mc - 1), 'open': open_px}
+                by = [refs[k] for k in st.get('by', ['mid', 'vwap']) if k in refs]
+                dr = 1 if all(c > r for r in by) else -1 if all(c < r for r in by) else 0
             elif T == 'open_drive':
                 at = s0 + int(st.get('minutes', 15))
                 if mc != at: continue
@@ -146,13 +165,15 @@ def run(spec, sym):
             bad = False
             for f in filt:
                 if f['type'] == 'vwap_side' and (c - vwap_at(mc - 1)) * dr < 0: bad = True
+                if f['type'] == 'ovwap_side' and (c - ovwap_at(mc - 1)) * dr < 0: bad = True
+                if f['type'] == 'mid_side' and H is not None and R and (c - (H + L) / 2) * dr < 0: bad = True
                 if f['type'] == 'trend_ema' and emas is not None and (c - emas[i]) * dr < 0: bad = True
             if bad: continue
             e = c
             # stop
             sT = stp['type']
             if sT == 'range_opposite' and H is not None and R: sp = L if dr == 1 else H
-            elif sT == 'range_mid' and H is not None and R: sp = (H + L) / 2
+            elif sT == 'range_mid' and H is not None and R: sp = (H + L) / 2 - dr * stp.get('buf', 0) * R   # buf: a share of the range beyond 50%
             elif sT == 'atr': sp = e - dr * stp.get('k', 1.5) * (atr[i] if not math.isnan(atr[i]) else b.h[i] - b.l[i])
             elif sT == 'points': sp = e - dr * stp['v']
             elif sT == 'pct': sp = e * (1 - dr * stp['v'] / 100)
@@ -213,7 +234,7 @@ def variants(sp):
     if st.get('type') in ('range_break', 'level_break'):
         alt = 'wick' if st.get('confirm', 'close') == 'close' else 'close'
         v(f'вхід по {"тіні" if alt == "wick" else "закриттю"}', lambda x: x['setup'].__setitem__('confirm', alt))
-    rng = st.get('type') in ('range_break', 'level_break')
+    rng = st.get('type') in ('range_break', 'level_break', 'at_time')
     for nm, stop in [('стоп свінг', {'type': 'swing', 'bars': 3}), ('стоп ATR', {'type': 'atr', 'k': 1.5})] + \
                     ([('стоп середина', {'type': 'range_mid'}), ('стоп протилежний край', {'type': 'range_opposite'})] if rng else []):
         if sp.get('stop', {}).get('type') != stop['type']: v(nm, lambda x, stop=stop: x.__setitem__('stop', stop))
@@ -255,10 +276,10 @@ def judge(rows):
     b = dict(b, med=round(med, 3), share=round(share, 2))
     return b, v
 
-KNOWN = {'setup': {'range_break', 'level_break', 'ma_cross', 'vwap_cross', 'open_drive', 'gap'},
+KNOWN = {'setup': {'range_break', 'level_break', 'ma_cross', 'vwap_cross', 'open_drive', 'gap', 'at_time'},
          'stop': {'swing', 'range_opposite', 'range_mid', 'atr', 'points', 'pct'},
          'target': {'ext', 'r', 'points', 'pct', 'atr', 'eod'},
-         'filter': {'range_pct', 'vwap_side', 'trend_ema', 'weekday', 'gap_pct'}}
+         'filter': {'range_pct', 'vwap_side', 'ovwap_side', 'mid_side', 'trend_ema', 'weekday', 'gap_pct'}}
 
 def validate(sp):  # spec problems the tester would silently ignore
     bad = []

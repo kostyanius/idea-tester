@@ -22,7 +22,7 @@ jobs:
         id: wk
         run: echo "k=$(date -u +%G-%V)" >> $GITHUB_OUTPUT
       - uses: actions/cache@v4
-        with: {path: data, key: "duka-${{ steps.wk.outputs.k }}", restore-keys: "duka-"}
+        with: {path: data, key: "duka2-${{ steps.wk.outputs.k }}", restore-keys: "duka2-"}
       - uses: actions/cache@v4
         with: {path: transcripts, key: "tr-${{ github.run_id }}", restore-keys: "tr-"}
       - name: ingest (Gemini)

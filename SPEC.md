@@ -19,17 +19,22 @@ One idea file = `{"source", "title", "summary_uk", "strategies": [spec, ...]}`.
     // "type": "vwap_cross", "direction": ...
     // "type": "open_drive", "minutes": 15, "direction": ...   (direction of the first N minutes of the session)
     // "type": "gap", "min_pct": 0.2                           (fade the opening gap vs the previous session close)
+    // "type": "at_time", "time": "10:25", "range_start": "09:30", "by": ["mid", "vwap", "ovwap", "open"]
+    //      (a decision at a set time: long if the price is above ALL the listed references, short if below all;
+    //       mid = 50% of the range since range_start, vwap = session VWAP, ovwap = overnight VWAP from 18:00, open = session open)
     // optional "side": "long" | "short"
   },
   "entry_window": ["10:30", "15:00"],
   "filters": [                        // optional, all must pass
     {"type": "range_pct", "min": 0, "max": 1},      // size of the setup range in % of price
     {"type": "vwap_side"},                          // long only above session VWAP, short only below
+    {"type": "ovwap_side"},                         // the same for the overnight VWAP (from 18:00 the day before)
+    {"type": "mid_side"},                           // long only above 50% of the setup range, short only below
     {"type": "trend_ema", "len": 200},              // with the EMA(len) on the signal tf
     {"type": "weekday", "days": [1, 2, 3, 4, 5]},
     {"type": "gap_pct", "min": -99, "max": 99}
   ],
-  "stop": {"type": "swing", "bars": 3} ,           // | range_opposite | range_mid | atr{k} | points{v} | pct{v}
+  "stop": {"type": "swing", "bars": 3} ,           // | range_opposite | range_mid{buf: share of the range beyond 50%} | atr{k} | points{v} | pct{v}
   "target": {"type": "ext", "v": 0.1},             // | r{v} | points{v} | pct{v} | atr{k} | eod
   "breakeven_at_r": null,                          // move stop to entry after +N R
   "exit_time": "15:55",
@@ -39,7 +44,7 @@ One idea file = `{"source", "title", "summary_uk", "strategies": [spec, ...]}`.
 ```
 
 The tester always also reports the same entries with 1R / 2R / 3R targets and hold-to-close (EOD), so a bad exit
-doesn't hide a good entry. Costs per trade: US100 1.5, US30 2.5, US500 0.5, XAUUSD 0.35 (price units).
+doesn't hide a good entry. VWAPs are volume weighted (Dukascopy volume). Costs per trade: US100 1.5, US30 2.5, US500 0.5, XAUUSD 0.35 (price units).
 
 ## How an idea is judged (tester v3)
 - Gemini reads the transcript twice, independently; both readings are tested, and how many key fields they share is shown.
